@@ -68,7 +68,9 @@ a new action to `EventType` and to the table in `modules/audit/README.md`.
 - Mutating routes take a JSON body. A form-encoded or plain-text body is refused, and a
   multipart or body-less request is accepted only from the app's own origin (ADR 0007).
 - In API tests, `make_client(url)` acts as the Local Reviewer; pass `auth_mode="session"` and
-  sign in when the test is about who the user is (`apps/api/tests/test_session_auth.py`).
+  sign in when the test is about who the user is (`apps/api/tests/test_session_auth.py`). Sign-in
+  through the identity provider is tested with a fake behind its port
+  (`apps/api/tests/test_oidc_sign_in.py`); no test calls the real Auth0 tenant.
 - After changing any route or schema run `just contract` and commit the regenerated
   `contracts/openapi.json` and `packages/api-client/src`.
 

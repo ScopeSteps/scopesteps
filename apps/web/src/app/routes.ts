@@ -17,8 +17,10 @@ import {
   DISCUSSION_ROUTE,
   INVITE_ROUTE,
   PEOPLE_ROUTE,
+  SIGN_IN_PROBLEM_ROUTE,
   SIGN_IN_ROUTE,
   SIGN_UP_ROUTE,
+  SIGNED_OUT_ROUTE,
   SOURCES_ROUTE,
   TEAM_ROUTE,
   DASHBOARD_ROUTE,
@@ -28,21 +30,25 @@ import { PeoplePage } from '@/app/PeoplePage';
 import { TeamPage } from '@/app/TeamPage';
 import { SessionGuard } from '@/app/SessionGuard';
 import { AppShell } from '@/app/shell/AppShell';
+import { SignedOutPage } from '@/app/SignedOutPage';
 import { SignInPage } from '@/app/SignInPage';
+import { SignInProblemPage } from '@/app/SignInProblemPage';
 import { SignUpPage } from '@/app/SignUpPage';
 import { SourcesPage } from '@/app/SourcesPage';
 import { VerifyEmailPage } from '@/app/VerifyEmailPage';
 
 /**
- * Signing in, creating an account, confirming its email and opening an invitation stand alone,
- * without a session; every other page needs one and renders inside the shell. `handle.title` is
- * the heading in the top bar.
+ * Signing in, creating an account, confirming its email, opening an invitation and the pages a
+ * sign-in through the identity provider ends on stand alone, without a session; every other page
+ * needs one and renders inside the shell. `handle.title` is the heading in the top bar.
  */
 export const routes: RouteObject[] = [
   { path: SIGN_IN_ROUTE, Component: SignInPage },
   { path: SIGN_UP_ROUTE, Component: SignUpPage },
   { path: VERIFY_EMAIL_ROUTE, Component: VerifyEmailPage },
   { path: INVITE_ROUTE, Component: InvitePage },
+  { path: SIGNED_OUT_ROUTE, Component: SignedOutPage },
+  { path: SIGN_IN_PROBLEM_ROUTE, Component: SignInProblemPage },
   {
     Component: SessionGuard,
     children: [

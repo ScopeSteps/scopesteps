@@ -15,6 +15,8 @@ describe('safeReturnPath', () => {
     ['javascript:alert(1)', '/'],
     ['/sign-in', '/'],
     ['/sign-in?next=/sign-in', '/'],
+    ['/signed-out', '/'],
+    ['/sign-in-problem?reason=NOT_INVITED', '/'],
   ])('follows %j to %j', (raw, expected) => {
     expect(safeReturnPath(raw)).toBe(expected);
   });

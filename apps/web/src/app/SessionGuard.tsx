@@ -2,20 +2,24 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 
+import { LeavingForSignIn } from '@/app/LeavingForSignIn';
 import { signInPath } from '@/app/paths';
 import type { SignInState } from '@/app/SignInPage';
-import { CURRENT_USER_KEY, useCurrentUser } from '@/features/identity';
+import { CURRENT_USER_KEY, useAuthMode, useCurrentUser } from '@/features/identity';
 import { ApiError } from '@/lib/apiError';
 import { onSessionEnded } from '@/lib/sessionEvents';
 
 /**
- * Keeps the app to signed-in users. When `/me` or any later request finds no session, it sends
- * the user to sign-in, which drops every cached response and returns them here afterwards. While
- * `/me` is loading the shell shows its loading states, never data; another error from `/me` (the
- * API is down) leaves the app in view, whose pages say what failed.
+ * Keeps the app to signed-in users. When `/me` finds no session it sends the user to sign in:
+ * straight to the identity provider when the server uses one, otherwise to the sign-in form.
+ * Either returns them here afterwards. When a later request finds the session gone, it opens
+ * sign-in, which drops every cached response (and goes on to the provider when there is one).
+ * While `/me` is loading the shell shows its loading states, never data; another error from
+ * `/me` (the API is down) leaves the app in view, whose pages say what failed.
  */
 export function SessionGuard() {
   const { error } = useCurrentUser();
+  const mode = useAuthMode();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname, search, hash } = useLocation();
@@ -32,7 +36,14 @@ export function SessionGuard() {
   );
 
   if (error instanceof ApiError && error.status === 401) {
-    return <Navigate to={signInPath(here)} replace />;
+    if (mode === undefined) {
+      return null;
+    }
+    return mode === 'oidc' ? (
+      <LeavingForSignIn returnTo={here} />
+    ) : (
+      <Navigate to={signInPath(here)} replace />
+    );
   }
   return <Outlet />;
 }

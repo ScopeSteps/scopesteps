@@ -4,32 +4,40 @@ import type { SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { AuthLayout } from '@/app/AuthLayout';
-import { chatPath, signInFor } from '@/app/paths';
+import { chatPath, invitePath, signInFor } from '@/app/paths';
 import { Button } from '@/components/Button';
+import { buttonClasses } from '@/components/buttonClasses';
 import { ButtonLink } from '@/components/ButtonLink';
 import { TextField } from '@/components/TextField';
 import {
   PasswordToggle,
+  providerLoginUrl,
   roleName,
   useAcceptInvitation,
+  useAuthMode,
   useCurrentUser,
   useInvitation,
   useInvitedSignUp,
+  useLogOut,
   useSignOut,
 } from '@/features/identity';
 import { ApiError, describeError } from '@/lib/apiError';
+import { browserLocation } from '@/lib/browserLocation';
 
 /**
  * Where an invitation link lands. Signed in with the invited email, the person joins; signed in
  * as someone else, they are asked to switch; signed out with an account, they sign in first;
- * without an account, they create one here and land in the project, signed in.
+ * without an account, they create one here and land in the project, signed in. When the server
+ * signs people in through the identity provider, signing in and creating the account happen
+ * there, and it returns them here to join (ADR 0033).
  */
 export function InvitePage() {
   const { token = '' } = useParams();
   const invitation = useInvitation(token);
   const me = useCurrentUser();
+  const mode = useAuthMode();
 
-  if (invitation.isPending || me.isPending) {
+  if (invitation.isPending || me.isPending || mode === undefined) {
     return (
       <AuthLayout title="Invitation">
         <p role="status" className="text-muted">
@@ -73,7 +81,28 @@ export function InvitePage() {
   if (signedInAs !== null) {
     return (
       <AuthLayout title={title} intro={intro}>
-        <SwitchAccount signedInAs={signedInAs} invitedEmail={offer.email} token={token} />
+        {mode === 'oidc' ? (
+          <SwitchProviderAccount signedInAs={signedInAs} />
+        ) : (
+          <SwitchAccount signedInAs={signedInAs} invitedEmail={offer.email} token={token} />
+        )}
+      </AuthLayout>
+    );
+  }
+  if (mode === 'oidc') {
+    return (
+      <AuthLayout title={title} intro={intro}>
+        <p className="text-muted">
+          {offer.has_account
+            ? 'Sign in with that email to join the project.'
+            : 'Create your account with that email, then join the project.'}
+        </p>
+        <a
+          className={buttonClasses('primary', 'md', 'min-h-[42px]')}
+          href={providerLoginUrl(invitePath(token), { signUp: !offer.has_account })}
+        >
+          {offer.has_account ? 'Sign in to join' : 'Create account to join'}
+        </a>
       </AuthLayout>
     );
   }
@@ -81,7 +110,7 @@ export function InvitePage() {
     return (
       <AuthLayout title={title} intro={intro}>
         <p className="text-muted">Sign in with that email to join the project.</p>
-        <ButtonLink variant="primary" to={signInFor(offer.email, `/invite/${token}`)}>
+        <ButtonLink variant="primary" to={signInFor(offer.email, invitePath(token))}>
           Sign in to join
         </ButtonLink>
       </AuthLayout>
@@ -135,7 +164,7 @@ function SwitchAccount({
   const queryClient = useQueryClient();
   const signOut = useSignOut(() => {
     queryClient.clear();
-    void navigate(signInFor(invitedEmail, `/invite/${token}`), { replace: true });
+    void navigate(signInFor(invitedEmail, invitePath(token)), { replace: true });
   });
   return (
     <div className="flex flex-col gap-3">
@@ -156,6 +185,39 @@ function SwitchAccount({
       {signOut.error && (
         <p role="alert" className="text-[13px] text-bad-ink">
           {describeError(signOut.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Signs out here and at the provider, which would otherwise sign the same account in again. The
+ * provider returns to `/signed-out`, so the person opens the link again afterwards.
+ */
+function SwitchProviderAccount({ signedInAs }: { signedInAs: string }) {
+  const logOut = useLogOut((logoutUrl) => {
+    browserLocation.assign(logoutUrl);
+  });
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-muted">
+        You are signed in as <strong className="break-all text-fg">{signedInAs}</strong>. Sign out,
+        then open this invitation link again and sign in with the invited email.
+      </p>
+      <Button
+        variant="primary"
+        className="min-h-[42px]"
+        disabled={logOut.isPending}
+        onClick={() => {
+          logOut.mutate();
+        }}
+      >
+        {logOut.isPending ? 'Signing out…' : 'Sign out'}
+      </Button>
+      {logOut.error && (
+        <p role="alert" className="text-[13px] text-bad-ink">
+          {describeError(logOut.error)}
         </p>
       )}
     </div>

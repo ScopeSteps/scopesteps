@@ -111,14 +111,24 @@ to every member, viewers included. A comparison is always the server's, by stabl
 never compares two versions itself. The API still checks
 every request, and a refusal is shown as an error.
 
-Every page except sign-in, sign-up (`/sign-up`), email confirmation (`/verify-email/:token`)
-and the invitation page (`/invite/:token`) needs a session (`app/SessionGuard.tsx`). The
+Every page except sign-in, sign-up (`/sign-up`), email confirmation (`/verify-email/:token`),
+the invitation page (`/invite/:token`), `/signed-out` and `/sign-in-problem` needs a session
+(`app/SessionGuard.tsx`). The
 invitation page reads the session itself: it offers Join to the invited account, asks another
 account to switch, sends a signed-out person with an account to sign in (email prefilled) and
 back, and lets someone new create their account and land in the project. A `401` from any request
 other than sign-in sends the user to sign-in with the page to come back to, and the sign-in page
 drops every cached response; a feature never handles a `401` itself. The session is an HttpOnly
 cookie the browser sends by itself: nothing in the app reads, stores or logs a credential.
+
+When `GET /config` says `auth_mode: "oidc"` (ADR 0033), there is no sign-in form: the guard and
+the sign-in page send the browser to the API's `/api/v1/auth/login?next=<page>`
+(`useAuthMode`, `providerLoginUrl` and `app/LeavingForSignIn.tsx`), which goes to Auth0 and back.
+Signing out posts `/auth/logout` and opens the `logout_url` it returns, which ends on
+`/signed-out`. A refused sign-in lands on `/sign-in-problem`, which explains the `reason` and
+offers to try again or to use another account. The invitation page sends a signed-out person to
+the provider (its sign-up screen when they have no account) and back to join. Full-page
+navigations go through `lib/browserLocation.ts`, which tests replace with a spy.
 
 The People badge counts the people whose decision rights no source states and nobody has
 confirmed. Confirming Unknown takes a person off the count: it records that someone looked and

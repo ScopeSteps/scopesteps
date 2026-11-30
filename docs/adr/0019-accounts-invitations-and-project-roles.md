@@ -96,3 +96,9 @@ Editor, Approver, each including the ones below), a project's creator becomes it
 invitation carries one role, and modules check named permissions instead of role names
 ([ADR 0024](0024-one-ordered-role-per-project-member.md)). Who manages members, leaving and the
 last-approver rule are unchanged.
+
+2026-11-30: Under `AUTH_MODE=oidc` sign-up is no longer open. People create their account at
+Auth0, and only a verified email with an open invitation gets into ScopeSteps; the invitation page
+sends them to the provider and back to accept it
+([ADR 0033](0033-sign-in-through-auth0-with-openid-connect.md)). Invitations, links, roles and
+their limits are unchanged. Under `AUTH_MODE=session` this record still holds as written.

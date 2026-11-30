@@ -38,3 +38,4 @@ Create one by copying [template.md](template.md) to `NNNN-short-title.md` with t
 | [0029](0029-one-way-jira-publishing-through-an-outbox.md)      | One-way Jira Cloud publishing through an outbox                 | Accepted                                       |
 | [0031](0031-personal-data-check-with-patterns-in-code.md)      | Check backlogs for personal data with patterns in code          | Proposed                                       |
 | [0032](0032-claude-models-through-per-step-profiles.md)        | Claude Sonnet 5.5 and Haiku 5.5 through model profiles per step | Accepted                                       |
+| [0033](0033-sign-in-through-auth0-with-openid-connect.md)      | Sign-in through Auth0 with OpenID Connect                       | Accepted                                       |

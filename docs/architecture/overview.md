@@ -305,12 +305,20 @@ UUIDs, typed per module with `NewType` so they cannot be mixed up. New IDs are U
 
 ## API contract
 
-- Every route is under `/api/v1` and requires an authenticated actor, except sign-in and
-  sign-out. `AUTH_MODE` picks where the actor comes from
+- Every route is under `/api/v1` and requires an authenticated actor, except sign-in, sign-out
+  and `GET /config`. `AUTH_MODE` picks where the actor comes from
   ([ADR 0007](../adr/0007-password-sign-in-and-server-side-sessions.md)):
   - `session` (the default): the user of the server-side session named by an HttpOnly cookie,
     started by `POST /api/v1/auth/sign-in` with an email and password. No session is a 401,
     which the web app answers by returning to its sign-in screen.
+  - `oidc`: the same session and cookie, started by Auth0 through OpenID Connect, with the API as
+    the backend-for-frontend ([ADR 0033](../adr/0033-sign-in-through-auth0-with-openid-connect.md)).
+    On a 401 the web app sends the browser to `GET /api/v1/auth/login?next=<page>`, which
+    redirects to Auth0; Auth0 returns to `GET /api/v1/auth/callback`, which checks the ID token,
+    finds the user by issuer and subject (invited people only), starts the session and redirects
+    to the page. The browser never holds Auth0's tokens. `POST /api/v1/auth/logout` ends the
+    session and returns Auth0's sign-out address, which returns to the web app's `/signed-out`.
+    `GET /api/v1/config` tells the web app which mode is in use.
   - `local` (opt-in, for tests and scripted local work): the seeded reviewer, accepted only from
     loopback clients and only when `APP_ENV` is local or test.
 - Requests that change data must carry a JSON body. A multipart upload or a request without a

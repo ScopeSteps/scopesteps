@@ -36,8 +36,11 @@ from scopesteps.api.errors import ERROR_RESPONSES, register_error_handlers
 from scopesteps.api.member_activity import resolve_member_activity
 from scopesteps.api.modules import load_router
 from scopesteps.api.notification_job import NotificationJob
+from scopesteps.api.oidc import oidc_sign_in_for
 from scopesteps.api.project_dashboard import resolve_dashboard_reader
 from scopesteps.api.project_work import resolve_project_work_reader
+from scopesteps.api.public_config import public_config
+from scopesteps.api.public_config import router as public_config_router
 from scopesteps.api.publish_job import PublishJob
 from scopesteps.api.publish_metrics import register_publish_metrics
 from scopesteps.api.redaction import redact_link_tokens_in_access_log
@@ -130,6 +133,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.auth = authentication(settings)
+    app.state.oidc = oidc_sign_in_for(settings)
+    app.state.public_config = public_config(settings)
     app.state.links = Links(base_url=settings.app_base_url.rstrip("/"))
     app.state.email_sender = SmtpEmailSender(
         SmtpSettings(
@@ -204,6 +209,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
 
     app.include_router(health.router)
+    app.include_router(public_config_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     if "identity" in settings.enabled_modules:
         app.include_router(identity_public_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     for module_name in settings.enabled_modules:
