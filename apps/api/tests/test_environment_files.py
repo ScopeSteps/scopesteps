@@ -19,3 +19,15 @@ def test_real_environment_files_and_databases_are_git_ignored() -> None:
     ignored = (REPO_ROOT / ".gitignore").read_text().splitlines()
 
     assert {".env", ".env.*", "!.env.example", "var/", "*.db"} <= set(ignored)
+
+
+def test_the_image_build_context_is_an_allow_list_without_environment_files() -> None:
+    rules = [
+        line
+        for line in (REPO_ROOT / ".dockerignore").read_text().splitlines()
+        if line and not line.startswith("#")
+    ]
+
+    assert rules[0] == "*"
+    assert {".env", ".env.*"} <= set(rules)
+    assert not any(rule.startswith("!") and ".env" in rule for rule in rules)
