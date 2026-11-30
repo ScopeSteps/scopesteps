@@ -23,8 +23,8 @@ Do this once, after the `Dockerfile` and `render.yaml` are on `main`.
 
 1. Choose the region for the web service and the database (`region` in `render.yaml`, both the
    same). It decides where data is stored and cannot change later.
-2. Replace `OIDC_ISSUER` and `OIDC_CLIENT_ID` in `render.yaml` with the Auth0 application's
-   values, and merge that.
+2. Check that `OIDC_ISSUER` and `OIDC_CLIENT_ID` in `render.yaml` are the Auth0 application's
+   values. They are public; the client secret is set in Render only.
 3. Sign in to Render with GitHub and give it access to this repository only.
 4. **New → Blueprint**, pick the repository. Render reads `render.yaml` and asks for the secrets
    marked `sync: false`:
