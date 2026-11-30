@@ -67,7 +67,7 @@ publishing and who may publish; on the current approved version, Publish to Jira
 server's preview of what is created, updated and closed, the publish's progress while the
 server sends it, and its failed items with a retry; the "Also publish to Jira" checkbox the
 approve modal shows while Jira is connected; and each published epic, story and task's Jira
-key, linking to the issue) and `health/`.
+key, linking to the issue), `health/` and `config/` (how the server is set up, from `GET /config`: while it sends no email, the email notification choices, the "Email the invitation" box and Resend email are hidden and invitations are shared by link).
 
 Each feature exposes its public components and hooks through `index.ts`. Other features and
 `app/` import only from that file; ESLint enforces this.
@@ -121,7 +121,7 @@ other than sign-in sends the user to sign-in with the page to come back to, and 
 drops every cached response; a feature never handles a `401` itself. The session is an HttpOnly
 cookie the browser sends by itself: nothing in the app reads, stores or logs a credential.
 
-When `GET /config` says `auth_mode: "oidc"` (ADR 0033), there is no sign-in form: the guard and
+When `GET /config` says `auth_mode: "oidc"` (ADR 0034), there is no sign-in form: the guard and
 the sign-in page send the browser to the API's `/api/v1/auth/login?next=<page>`
 (`useAuthMode`, `providerLoginUrl` and `app/LeavingForSignIn.tsx`), which goes to Auth0 and back.
 Signing out posts `/auth/logout` and opens the `logout_url` it returns, which ends on

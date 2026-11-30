@@ -45,7 +45,7 @@ class Settings(BaseSettings):
         default_factory=lambda: list(MODULE_NAMES)
     )
     # session: password sign-in and a session cookie. oidc: sign-in through an OpenID Connect
-    # provider, then the same session cookie (ADR 0033; its settings are the OIDC_ block below).
+    # provider, then the same session cookie (ADR 0034; its settings are the OIDC_ block below).
     # local: every request acts as the seeded reviewer, an explicit opt-in for tests and scripted
     # local work (ADR 0007).
     auth_mode: Literal["local", "session", "oidc"] = "session"
@@ -58,6 +58,10 @@ class Settings(BaseSettings):
 
     # Where links in emails point: the web app's address as people reach it.
     app_base_url: str = "http://localhost:5173"
+    # Email switch. Off by default: nothing is sent or queued, invitations are shared by link,
+    # and sign-up by email and emailing an invitation answer `503 EMAIL_DISABLED`. In-app
+    # notifications are unchanged. Turn it on with the SMTP settings below (ADR 0019, 0021).
+    email_enabled: bool = False
     # Emails (sign-up confirmation, invitations) go out over SMTP, which Postmark, Resend and
     # Amazon SES all accept, so switching service is a settings change (ADR 0019). The defaults
     # are the local Mailpit inbox from `just mail`, so development never emails a real person.
@@ -129,7 +133,7 @@ class Settings(BaseSettings):
     otel_exporter_otlp_headers: SecretStr | None = None
     otel_service_name: str = "scopesteps-api"
 
-    # Sign-in through an OpenID Connect provider, used when AUTH_MODE=oidc (ADR 0033); all five
+    # Sign-in through an OpenID Connect provider, used when AUTH_MODE=oidc (ADR 0034); all five
     # are required then and ignored otherwise. The provider is Auth0: a Regular Web Application
     # with the Authorization Code grant only.
     # The issuer exactly as the provider names it; for Auth0 `https://<tenant>.us.auth0.com/`,

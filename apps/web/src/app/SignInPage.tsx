@@ -6,7 +6,8 @@ import { AuthLayout } from '@/app/AuthLayout';
 import { LeavingForSignIn } from '@/app/LeavingForSignIn';
 import { returnPathParam, SIGN_UP_ROUTE } from '@/app/paths';
 import { Banner } from '@/components/Banner';
-import { clearSessionData, SignInForm, useAuthMode } from '@/features/identity';
+import { clearSessionData, useAuthMode } from '@/features/config';
+import { SignInForm } from '@/features/identity';
 
 /** Navigation state set when a request found the session gone, to say why sign-in is back. */
 export interface SignInState {

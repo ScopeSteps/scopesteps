@@ -31,7 +31,7 @@ class UserRecord(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # Who the person is at the OpenID Connect provider: the ID token's `iss` and `sub`, set at
     # their first sign-in there. Both null for an account that has not signed in that way
-    # (ADR 0033).
+    # (ADR 0034).
     idp_issuer: Mapped[str | None] = mapped_column(String(255))
     idp_subject: Mapped[str | None] = mapped_column(String(255))
 
@@ -62,7 +62,7 @@ class SessionRecord(Base):
     last_seen_at: Mapped[datetime] = mapped_column(UtcDateTime)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
     # The provider's ID token from the sign-in that started this session, kept only to send as
-    # `id_token_hint` when the person signs out, and never sent to the browser (ADR 0033).
+    # `id_token_hint` when the person signs out, and never sent to the browser (ADR 0034).
     idp_id_token: Mapped[str | None] = mapped_column(Text)
 
 

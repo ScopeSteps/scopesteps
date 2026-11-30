@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router';
 
 import { SIGN_IN_ROUTE } from '@/app/paths';
-import { useAuthMode, useLogOut, useSignOut } from '@/features/identity';
+import { useAuthMode } from '@/features/config';
+import { useLogOut, useSignOut } from '@/features/identity';
 import { browserLocation } from '@/lib/browserLocation';
 
 /**

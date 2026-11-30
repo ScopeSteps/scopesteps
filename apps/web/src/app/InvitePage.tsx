@@ -9,12 +9,12 @@ import { Button } from '@/components/Button';
 import { buttonClasses } from '@/components/buttonClasses';
 import { ButtonLink } from '@/components/ButtonLink';
 import { TextField } from '@/components/TextField';
+import { useAuthMode } from '@/features/config';
 import {
   PasswordToggle,
   providerLoginUrl,
   roleName,
   useAcceptInvitation,
-  useAuthMode,
   useCurrentUser,
   useInvitation,
   useInvitedSignUp,
@@ -29,7 +29,7 @@ import { browserLocation } from '@/lib/browserLocation';
  * as someone else, they are asked to switch; signed out with an account, they sign in first;
  * without an account, they create one here and land in the project, signed in. When the server
  * signs people in through the identity provider, signing in and creating the account happen
- * there, and it returns them here to join (ADR 0033).
+ * there, and it returns them here to join (ADR 0034).
  */
 export function InvitePage() {
   const { token = '' } = useParams();

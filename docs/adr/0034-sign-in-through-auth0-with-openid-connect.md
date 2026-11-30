@@ -1,4 +1,4 @@
-# 0033. Sign-in through Auth0 with OpenID Connect
+# 0034. Sign-in through Auth0 with OpenID Connect
 
 - Status: Accepted
 - Date: 2026-11-30

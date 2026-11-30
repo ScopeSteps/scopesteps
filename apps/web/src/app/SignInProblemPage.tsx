@@ -17,7 +17,7 @@ interface Problem {
   remedies: Remedy[];
 }
 
-// Keyed by the error code the API puts in `reason` (ADR 0033).
+// Keyed by the error code the API puts in `reason` (ADR 0034).
 const PROBLEMS: Record<string, Problem> = {
   NOT_INVITED: {
     title: 'You need an invitation',

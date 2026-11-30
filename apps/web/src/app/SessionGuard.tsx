@@ -5,7 +5,8 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { LeavingForSignIn } from '@/app/LeavingForSignIn';
 import { signInPath } from '@/app/paths';
 import type { SignInState } from '@/app/SignInPage';
-import { CURRENT_USER_KEY, useAuthMode, useCurrentUser } from '@/features/identity';
+import { useAuthMode } from '@/features/config';
+import { CURRENT_USER_KEY, useCurrentUser } from '@/features/identity';
 import { ApiError } from '@/lib/apiError';
 import { onSessionEnded } from '@/lib/sessionEvents';
 

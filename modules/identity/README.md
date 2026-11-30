@@ -3,7 +3,7 @@
 Users, sign-in through an OpenID Connect provider or with a password, sign-up, server-side
 sessions, memberships, roles, invitations and project access checks. The decisions are in
 [ADR 0007](../../docs/adr/0007-password-sign-in-and-server-side-sessions.md) (password sign-in and
-sessions), [ADR 0033](../../docs/adr/0033-sign-in-through-auth0-with-openid-connect.md) (sign-in
+sessions), [ADR 0034](../../docs/adr/0034-sign-in-through-auth0-with-openid-connect.md) (sign-in
 through Auth0), [ADR 0019](../../docs/adr/0019-accounts-invitations-and-project-roles.md) (sign-up,
 invitations and member roles), and [ADR 0024](../../docs/adr/0024-one-ordered-role-per-project-member.md) (one ordered role per member, checked as permissions).
 
@@ -14,7 +14,7 @@ invitations and member roles), and [ADR 0024](../../docs/adr/0024-one-ordered-ro
 | Mode      | Actor                                                                | Use                                       |
 | --------- | -------------------------------------------------------------------- | ----------------------------------------- |
 | `session` | The user of the session in the request's cookie, started by password | The default; interactive use              |
-| `oidc`    | The same, with the session started by the identity provider (Auth0)  | Hosted use (ADR 0033)                     |
+| `oidc`    | The same, with the session started by the identity provider (Auth0)  | Hosted use (ADR 0034)                     |
 | `local`   | The seeded Local Reviewer, loopback clients only                     | Opt-in, for tests and scripted local work |
 
 Project access (`ProjectAccess.require_member`, `require`) is the same in every mode: it
@@ -66,7 +66,7 @@ reads the actor's membership.
 
 ## Sign-in through the identity provider
 
-Under `AUTH_MODE=oidc` (ADR 0033) the server runs the OpenID Connect flow and the browser never
+Under `AUTH_MODE=oidc` (ADR 0034) the server runs the OpenID Connect flow and the browser never
 holds the provider's tokens. `application/sign_in.py` has the rules and the `IdentityProvider`
 port; `infrastructure/oidc.py` is the Authlib adapter over the provider's discovery document;
 `infrastructure/login_state.py` signs the pending sign-in cookie; `http/oidc.py` wires them.
@@ -116,9 +116,15 @@ short:
   Any member leaves with `DELETE .../members/{their own id}`. The last approver cannot leave, be
   removed or lower their own role: `409 LAST_APPROVER`. A stale role change is `409 MEMBER_CHANGED`.
 - Emails are sent after the transaction commits (`application/emails.py`, through the
-  `EmailSender` port; `infrastructure/email.py` has the SMTP adapter and an in-memory one for
-  tests). An approver's failed send is `502 EMAIL_FAILED`; an invitation whose first email failed
-  returns its link to copy instead (`email_sent: false`).
+  `EmailSender` port; `infrastructure/email.py` has the SMTP adapter, the null one bound while
+  email is off and an in-memory one for tests). An approver's failed send is `502 EMAIL_FAILED`;
+  an invitation whose first email failed returns its link to copy instead (`email_sent: false`).
+- While `EMAIL_ENABLED` is false (the default), invitations are shared by copied link. Inviting
+  with `send_email: true` and emailing an invitation are `503 EMAIL_DISABLED` before anything is
+  created, counted or replaced. Sign-up and confirmation resends are `503 EMAIL_DISABLED` too,
+  for every address, rather than saying "check your email" when nothing could arrive; signing up
+  from an invitation link still works, since the link proves the address. `GET /api/v1/config`
+  (served by `apps/api`) tells the web app, which then hides the email choices.
 - Each project action records one event through the `get_member_activity` port, which the
   composition root binds to `audit` (`member.invited`, `invitation.link_created`,
   `invitation.emailed`, `invitation.accepted`, `invitation.cancelled`, `member.roles_changed`,
@@ -129,8 +135,9 @@ short:
   finds no member.
 
 In development the API sends email over SMTP to the local Mailpit inbox (`just mail`, read it at
-http://localhost:8025). The settings are `APP_BASE_URL`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`,
-`SMTP_USERNAME` and `SMTP_PASSWORD` in `.env.example`.
+http://localhost:8025): `.env.example` sets `EMAIL_ENABLED=true`, though the code's default is
+off. The other settings are `APP_BASE_URL`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USERNAME` and `SMTP_PASSWORD`.
 
 ## Accounts
 

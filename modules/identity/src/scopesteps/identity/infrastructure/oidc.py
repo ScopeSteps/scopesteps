@@ -33,7 +33,7 @@ from scopesteps.identity.domain.errors import SignInFailedError
 
 logger = logging.getLogger(__name__)
 
-# The decided signing algorithm (ADR 0033). Accepting only it stops a token signed with `none` or
+# The decided signing algorithm (ADR 0034). Accepting only it stops a token signed with `none` or
 # with the client secret as an HMAC key.
 SIGNING_ALGORITHMS = ["RS256"]
 # Tolerated clock difference between this server and the provider when checking `exp` and `iat`.

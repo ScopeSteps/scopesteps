@@ -18,7 +18,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     # Nullable, with no backfill: an account is linked at its first sign-in through the provider
-    # (ADR 0033). Unique constraints treat nulls as distinct on SQLite and Postgres alike, so
+    # (ADR 0034). Unique constraints treat nulls as distinct on SQLite and Postgres alike, so
     # unlinked accounts do not collide.
     with op.batch_alter_table("identity_sessions", schema=None) as batch_op:
         batch_op.add_column(sa.Column("idp_id_token", sa.Text(), nullable=True))

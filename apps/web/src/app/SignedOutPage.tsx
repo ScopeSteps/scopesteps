@@ -4,10 +4,10 @@ import { useEffect } from 'react';
 import { AuthLayout } from '@/app/AuthLayout';
 import { SIGN_IN_ROUTE } from '@/app/paths';
 import { ButtonLink } from '@/components/ButtonLink';
-import { clearSessionData } from '@/features/identity';
+import { clearSessionData } from '@/features/config';
 
 /**
- * Where the identity provider sends people once they have signed out there and here (ADR 0033).
+ * Where the identity provider sends people once they have signed out there and here (ADR 0034).
  * Sign-in goes on to the provider by itself.
  */
 export function SignedOutPage() {

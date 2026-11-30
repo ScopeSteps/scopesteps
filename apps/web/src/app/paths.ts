@@ -82,7 +82,7 @@ export const SIGN_UP_ROUTE = '/sign-up';
 export const VERIFY_EMAIL_ROUTE = '/verify-email/:token';
 export const INVITE_ROUTE = '/invite/:token';
 // Where the identity provider returns people after signing out, and where a sign-in through it
-// ends when it cannot complete. The API names both (ADR 0033).
+// ends when it cannot complete. The API names both (ADR 0034).
 export const SIGNED_OUT_ROUTE = '/signed-out';
 export const SIGN_IN_PROBLEM_ROUTE = '/sign-in-problem';
 const NOT_A_RETURN_PATH = [SIGN_IN_ROUTE, SIGN_UP_ROUTE, SIGNED_OUT_ROUTE, SIGN_IN_PROBLEM_ROUTE];

@@ -18,7 +18,7 @@ SIGNED_OUT_PATH = "/signed-out"
 
 @dataclass(frozen=True)
 class OidcSignIn:
-    """Sign-in through an OpenID Connect provider (`AUTH_MODE=oidc`, ADR 0033). Sessions and
+    """Sign-in through an OpenID Connect provider (`AUTH_MODE=oidc`, ADR 0034). Sessions and
     their cookie stay as `SessionAuth` sets them."""
 
     provider: IdentityProvider

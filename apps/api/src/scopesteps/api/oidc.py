@@ -1,4 +1,4 @@
-"""Builds sign-in through the OpenID Connect provider from the settings (ADR 0033)."""
+"""Builds sign-in through the OpenID Connect provider from the settings (ADR 0034)."""
 
 from scopesteps.api.settings import Settings
 from scopesteps.identity.http.oidc import SIGNED_OUT_PATH, OidcSignIn

@@ -50,7 +50,9 @@ export function mockSession({ signedIn = false } = {}): MockSession {
       session.signedIn = false;
       return new HttpResponse(null, { status: 204 });
     }),
-    http.get(`${API}/config`, () => HttpResponse.json({ auth_mode: 'session' })),
+    http.get(`${API}/config`, () =>
+      HttpResponse.json({ auth_mode: 'session', email_enabled: true }),
+    ),
     unauthenticatedWithout(session),
     ...projectHandlers(),
   );
@@ -74,7 +76,7 @@ export interface MockProviderSession {
 export function mockProviderSession({ signedIn = false } = {}): MockProviderSession {
   const session: MockProviderSession = { signedIn, logOuts: 0 };
   server.use(
-    http.get(`${API}/config`, () => HttpResponse.json({ auth_mode: 'oidc' })),
+    http.get(`${API}/config`, () => HttpResponse.json({ auth_mode: 'oidc', email_enabled: true })),
     http.post(`${API}/auth/logout`, () => {
       session.logOuts += 1;
       session.signedIn = false;

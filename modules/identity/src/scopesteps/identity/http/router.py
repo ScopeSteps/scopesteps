@@ -40,6 +40,7 @@ from scopesteps.identity.client import (
 )
 from scopesteps.identity.domain.errors import (
     AccountLinkedElsewhereError,
+    EmailDisabledError,
     EmailFailedError,
     InvalidCredentialsError,
     MemberChangedError,
@@ -277,7 +278,7 @@ def log_in_at_provider(
         Query(description="`signup` opens the provider's sign-up screen, for an invitation."),
     ] = None,
 ) -> RedirectResponse:
-    """Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0033).
+    """Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0034).
 
     A browser navigation, not a fetch: the answer is a redirect, with the pending sign-in in a
     short-lived signed cookie.
@@ -405,27 +406,44 @@ RATE_LIMITED: dict[int | str, dict[str, Any]] = {
         "description": "`RATE_LIMITED`: too many attempts in the last hour. Retryable later.",
     }
 }
+EMAIL_DISABLED: dict[int | str, dict[str, Any]] = {
+    status.HTTP_503_SERVICE_UNAVAILABLE: {
+        "model": ErrorResponse,
+        "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`).",
+    }
+}
 EMAIL_REJECTIONS: dict[int | str, dict[str, Any]] = {
     **RATE_LIMITED,
+    **EMAIL_DISABLED,
     status.HTTP_502_BAD_GATEWAY: {
         "model": ErrorResponse,
         "description": "`EMAIL_FAILED`: the email service did not take the message. Retry, or "
         "copy the link instead.",
     },
 }
+SIGN_UP_BY_EMAIL_OFF = (
+    "Sign-up by email is turned off on this server. Ask an approver for an invitation link."
+)
 ActivityDep = Annotated[MemberActivity, Depends(get_member_activity)]
 ProjectsDep = Annotated[ProjectReader, Depends(get_project_reader)]
 AccessDep = Annotated[ProjectAccess, Depends(get_project_access)]
 
 
-@public_router.post("/auth/sign-up", status_code=status.HTTP_202_ACCEPTED, responses=RATE_LIMITED)
+@public_router.post(
+    "/auth/sign-up",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={**RATE_LIMITED, **EMAIL_DISABLED},
+)
 def sign_up(body: SignUpRequest, request: Request, session: SessionDep) -> CheckYourEmailResponse:
     """Create an account that can sign in once its email is confirmed by the link sent to it.
 
     The answer is the same whether or not the address has an account; an existing owner is told
-    by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`.
+    by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`. With email
+    off nobody could confirm, so every sign-up is `503 EMAIL_DISABLED`; an invitation link still
+    creates an account.
     """
     auth = _session_auth(request)
+    _require_email(request, SIGN_UP_BY_EMAIL_OFF)
     users = SqlUserRepository(session)
     messages = accounts.sign_up(
         users,
@@ -449,14 +467,17 @@ def sign_up(body: SignUpRequest, request: Request, session: SessionDep) -> Check
 
 
 @public_router.post(
-    "/auth/resend-verification", status_code=status.HTTP_202_ACCEPTED, responses=RATE_LIMITED
+    "/auth/resend-verification",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={**RATE_LIMITED, **EMAIL_DISABLED},
 )
 def resend_verification(
     body: ResendVerificationRequest, request: Request, session: SessionDep
 ) -> CheckYourEmailResponse:
     """Send a new confirmation link to an account that has not confirmed its email. The answer
-    is the same for every address."""
+    is the same for every address; with email off it is `503 EMAIL_DISABLED` for every one."""
     refuse_passwords_under_oidc(request)
+    _require_email(request, SIGN_UP_BY_EMAIL_OFF)
     messages = accounts.resend_confirmation(
         SqlUserRepository(session),
         SqlEmailTokenStore(session),
@@ -571,7 +592,7 @@ def accept_invitation(
 @router.post(
     "/projects/{project_id}/members",
     status_code=status.HTTP_201_CREATED,
-    responses=RATE_LIMITED,
+    responses={**RATE_LIMITED, **EMAIL_DISABLED},
 )
 def invite_member(
     project_id: ProjectId,
@@ -585,7 +606,10 @@ def invite_member(
     """Invite an email with a role. Approver only. Every invitation gets a personal
     link that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;
     already invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still
-    stands and its link is returned to copy."""
+    stands and its link is returned to copy. `send_email` while email is off is
+    `503 EMAIL_DISABLED`, and nothing is created."""
+    if body.send_email:
+        _require_email(request)
     users = SqlUserRepository(session)
     issued = invitations.invite(
         SqlInvitationStore(session),
@@ -656,7 +680,8 @@ def email_invitation(
 ) -> InvitationResponse:
     """Email a new link for the invitation; the previous one stops working. Approver only, at
     most 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email
-    service refuses it."""
+    service refuses it, `503 EMAIL_DISABLED` while email is off."""
+    _require_email(request)
     issued = invitations.email_invitation(
         SqlInvitationStore(session),
         SqlAttemptStore(session),
@@ -766,6 +791,12 @@ def _session_auth(request: Request) -> SessionAuth:
         raise SignInDisabledError
     refuse_passwords_under_oidc(request)
     return auth
+
+
+def _require_email(request: Request, message: str | None = None) -> None:
+    """Refuses before anything is written or counted, so the link already shared keeps working."""
+    if not request.app.state.email_enabled:
+        raise EmailDisabledError() if message is None else EmailDisabledError(message)
 
 
 def _links(request: Request) -> Links:

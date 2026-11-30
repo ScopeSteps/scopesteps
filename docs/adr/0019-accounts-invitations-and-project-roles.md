@@ -100,5 +100,16 @@ last-approver rule are unchanged.
 2026-11-30: Under `AUTH_MODE=oidc` sign-up is no longer open. People create their account at
 Auth0, and only a verified email with an open invitation gets into ScopeSteps; the invitation page
 sends them to the provider and back to accept it
-([ADR 0033](0033-sign-in-through-auth0-with-openid-connect.md)). Invitations, links, roles and
+([ADR 0034](0034-sign-in-through-auth0-with-openid-connect.md)). Invitations, links, roles and
 their limits are unchanged. Under `AUTH_MODE=session` this record still holds as written.
+
+2026-11-30: Email sits behind a setting, `EMAIL_ENABLED`, off by default, so a deployment can run
+before an email service is chosen. While it is off the composition root binds a sender that sends
+nothing, and everything that only email can complete says so with `503 EMAIL_DISABLED` instead of
+answering as if a message went out: inviting with the email option, emailing an invitation,
+sign-up and confirmation resends. Invitations are shared by copied link, and signing up from one
+still works. The public `GET /api/v1/config` tells the web app, which hides the email choices.
+Turning it on with the SMTP settings restores everything above unchanged. Sign-up is refused
+rather than answered with the usual `202` because no confirmation could arrive; the answer is the
+same for every address, so it still reveals nothing. What this record decides is otherwise
+unchanged.

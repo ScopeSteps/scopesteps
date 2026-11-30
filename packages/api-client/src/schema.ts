@@ -58,7 +58,7 @@ export interface paths {
     };
     /**
      * Log In At Provider
-     * @description Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0033).
+     * @description Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0034).
      *
      *     A browser navigation, not a fetch: the answer is a redirect, with the pending sign-in in a
      *     short-lived signed cookie.
@@ -108,7 +108,7 @@ export interface paths {
     /**
      * Resend Verification
      * @description Send a new confirmation link to an account that has not confirmed its email. The answer
-     *     is the same for every address.
+     *     is the same for every address; with email off it is `503 EMAIL_DISABLED` for every one.
      */
     post: operations['resend_verification_api_v1_auth_resend_verification_post'];
     delete?: never;
@@ -173,7 +173,9 @@ export interface paths {
      * @description Create an account that can sign in once its email is confirmed by the link sent to it.
      *
      *     The answer is the same whether or not the address has an account; an existing owner is told
-     *     by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`.
+     *     by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`. With email
+     *     off nobody could confirm, so every sign-up is `503 EMAIL_DISABLED`; an invitation link still
+     *     creates an account.
      */
     post: operations['sign_up_api_v1_auth_sign_up_post'];
     delete?: never;
@@ -533,8 +535,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Read Public Config */
-    get: operations['read_public_config_api_v1_config_get'];
+    /**
+     * Get App Config
+     * @description How this server is set up, for the web app. Needs no session.
+     */
+    get: operations['get_app_config_api_v1_config_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1066,7 +1071,7 @@ export interface paths {
      * Email Invitation
      * @description Email a new link for the invitation; the previous one stops working. Approver only, at
      *     most 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email
-     *     service refuses it.
+     *     service refuses it, `503 EMAIL_DISABLED` while email is off.
      */
     post: operations['email_invitation_api_v1_projects__project_id__invitations__invitation_id__email_post'];
     delete?: never;
@@ -1237,7 +1242,8 @@ export interface paths {
      * @description Invite an email with a role. Approver only. Every invitation gets a personal
      *     link that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;
      *     already invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still
-     *     stands and its link is returned to copy.
+     *     stands and its link is returned to copy. `send_email` while email is off is
+     *     `503 EMAIL_DISABLED`, and nothing is created.
      */
     post: operations['invite_member_api_v1_projects__project_id__members_post'];
     delete?: never;
@@ -2074,6 +2080,23 @@ export interface components {
        * @default false
        */
       skip: boolean;
+    };
+    /**
+     * AppConfigResponse
+     * @description Public: it says which features are on, never a setting's value or a secret.
+     */
+    AppConfigResponse: {
+      /**
+       * Auth Mode
+       * @description How people sign in: `session` with the app's own email and password form, `oidc` by being sent to `GET /api/v1/auth/login` (ADR 0034), `local` not at all.
+       * @enum {string}
+       */
+      auth_mode: 'local' | 'session' | 'oidc';
+      /**
+       * Email Enabled
+       * @description False: nothing is emailed, so the app hides email choices and invitations are shared by link only.
+       */
+      email_enabled: boolean;
     };
     /**
      * ApproveRequest
@@ -4133,7 +4156,7 @@ export interface components {
       role: 'viewer' | 'editor' | 'approver';
       /**
        * Send Email
-       * @description Email the link; otherwise it is returned to copy.
+       * @description Email the link; otherwise it is returned to copy. While email is off (`GET /config`), only false is accepted.
        * @default true
        */
       send_email: boolean;
@@ -5166,18 +5189,6 @@ export interface components {
        * @description Everything in `approver` and `editor` that waits for the actor; a ready draft counts as one.
        */
       waiting: number;
-    };
-    /**
-     * PublicConfigResponse
-     * @description Holds nothing secret: anyone can read it without a session.
-     */
-    PublicConfigResponse: {
-      /**
-       * Auth Mode
-       * @description How people sign in: `session` with the app's own email and password form, `oidc` by being sent to `GET /api/v1/auth/login` (ADR 0033), `local` not at all.
-       * @enum {string}
-       */
-      auth_mode: 'local' | 'session' | 'oidc';
     };
     /** PublishListResponse */
     PublishListResponse: {
@@ -6881,7 +6892,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -7172,7 +7183,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -8672,7 +8683,7 @@ export interface operations {
       };
     };
   };
-  read_public_config_api_v1_config_get: {
+  get_app_config_api_v1_config_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -8687,74 +8698,11 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['PublicConfigResponse'];
-        };
-      };
-      /** @description Unauthorized */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ErrorResponse'];
-        };
-      };
-      /** @description Forbidden */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ErrorResponse'];
-        };
-      };
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ErrorResponse'];
-        };
-      };
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ErrorResponse'];
-        };
-      };
-      /** @description Unprocessable Content */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/json': components['schemas']['AppConfigResponse'];
         };
       };
       /** @description Internal Server Error */
       500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ErrorResponse'];
-        };
-      };
-      /** @description Not Implemented */
-      501: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ErrorResponse'];
-        };
-      };
-      /** @description Service Unavailable */
-      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -11547,7 +11495,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -12744,7 +12692,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;

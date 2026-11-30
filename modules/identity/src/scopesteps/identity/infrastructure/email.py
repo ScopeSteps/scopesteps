@@ -2,8 +2,10 @@
 
 Postmark, Resend and Amazon SES all accept SMTP, so the service is chosen by settings alone. In
 development the SMTP settings point at a local Mailpit inbox, so no email reaches a real person.
+While `EMAIL_ENABLED` is false the composition root binds `NullEmailSender` instead.
 """
 
+import logging
 import smtplib
 import ssl
 from dataclasses import dataclass, field
@@ -12,6 +14,7 @@ from email.utils import formataddr, make_msgid
 
 from scopesteps.kernel.email import EmailMessage, EmailSendError
 
+logger = logging.getLogger(__name__)
 # Port 465 speaks TLS from the first byte; any other port is upgraded with STARTTLS when the
 # server offers it, and must offer it whenever credentials are sent.
 IMPLICIT_TLS_PORT = 465
@@ -65,6 +68,15 @@ class SmtpEmailSender:
             smtp.quit()
             raise EmailSendError("The SMTP server does not offer STARTTLS for credentials")
         return smtp
+
+
+class NullEmailSender:
+    """Bound while `EMAIL_ENABLED` is false: sends nothing and never fails. Callers refuse or
+    skip an email before reaching it, so it only guards against one slipping through."""
+
+    def send(self, message: EmailMessage) -> None:
+        # Nothing of the message: it holds an address, names and a link.
+        logger.debug("Email not sent: EMAIL_ENABLED is false")
 
 
 class RecordingEmailSender:

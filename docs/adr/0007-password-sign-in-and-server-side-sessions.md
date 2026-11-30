@@ -138,7 +138,7 @@ The decision is unchanged; the step it planned has happened.
 
 The decision is unchanged for `AUTH_MODE=session` and `local`. A third mode, `oidc`, signs people
 in through Auth0 with OpenID Connect and then starts the same server-side session and cookie
-([ADR 0033](0033-sign-in-through-auth0-with-openid-connect.md)). It answers several items under
+([ADR 0034](0034-sign-in-through-auth0-with-openid-connect.md)). It answers several items under
 "Out of scope" for hosted use: guess limits, password reset and single sign-on move to the
 provider. Under `oidc` the password routes answer `503 SIGN_IN_DISABLED`; three more `/api/v1`
 routes are reachable without an actor (`GET /auth/login`, `GET /auth/callback`,

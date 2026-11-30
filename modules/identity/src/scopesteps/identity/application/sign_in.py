@@ -1,4 +1,4 @@
-"""Sign-in through an OpenID Connect provider, as a backend-for-frontend (ADR 0033).
+"""Sign-in through an OpenID Connect provider, as a backend-for-frontend (ADR 0034).
 
 The server runs the Authorization Code flow with PKCE. The browser carries only the pending
 sign-in in a short-lived signed cookie and, afterwards, the same session cookie as a password

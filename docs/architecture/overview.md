@@ -174,7 +174,10 @@ from through a port the composition root binds.
 Mentions and replies become notifications in the comment's transaction, through
 `notifications.client`. `apps/api` runs a background job, one daemon thread per process, that
 sends batched emails and clears old notifications
-([ADR 0021](../adr/0021-mentions-followers-and-notifications.md)).
+([ADR 0021](../adr/0021-mentions-followers-and-notifications.md)). Email is off unless
+`EMAIL_ENABLED` is true: the composition root then binds a sender that sends nothing, the job
+settles waiting emails unsent instead of sending them, and the public `GET /api/v1/config` tells
+the web app to hide email choices.
 
 ## Model access and evaluation
 
@@ -312,7 +315,7 @@ UUIDs, typed per module with `NewType` so they cannot be mixed up. New IDs are U
     started by `POST /api/v1/auth/sign-in` with an email and password. No session is a 401,
     which the web app answers by returning to its sign-in screen.
   - `oidc`: the same session and cookie, started by Auth0 through OpenID Connect, with the API as
-    the backend-for-frontend ([ADR 0033](../adr/0033-sign-in-through-auth0-with-openid-connect.md)).
+    the backend-for-frontend ([ADR 0034](../adr/0034-sign-in-through-auth0-with-openid-connect.md)).
     On a 401 the web app sends the browser to `GET /api/v1/auth/login?next=<page>`, which
     redirects to Auth0; Auth0 returns to `GET /api/v1/auth/callback`, which checks the ID token,
     finds the user by issuer and subject (invited people only), starts the session and redirects

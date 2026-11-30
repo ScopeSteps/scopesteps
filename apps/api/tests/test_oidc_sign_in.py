@@ -1,4 +1,4 @@
-"""Sign-in and sign-out through the OpenID Connect provider (`AUTH_MODE=oidc`, ADR 0033).
+"""Sign-in and sign-out through the OpenID Connect provider (`AUTH_MODE=oidc`, ADR 0034).
 
 The provider is a fake behind the `IdentityProvider` port: no network, no real tenant. What the
 Authlib adapter checks in an ID token is tested in `modules/identity/tests/test_oidc_provider.py`.
@@ -378,7 +378,7 @@ def test_config_tells_the_web_app_how_people_sign_in(
     response = client.get("/api/v1/config")
 
     assert response.status_code == 200
-    assert response.json() == {"auth_mode": auth_mode}
+    assert response.json()["auth_mode"] == auth_mode
 
 
 def test_the_real_adapter_is_wired_from_the_settings(
