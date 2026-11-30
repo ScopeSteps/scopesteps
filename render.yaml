@@ -36,11 +36,11 @@ services:
         value: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       - key: AUTH_MODE
         value: oidc
-      # Replace both with the Auth0 application's values before creating the Blueprint.
+      # Public values (they appear in every sign-in URL); the client secret stays in Render.
       - key: OIDC_ISSUER
-        value: https://REPLACE-WITH-TENANT.us.auth0.com/
+        value: https://dev-hovlkts47bx0wakj.us.auth0.com/
       - key: OIDC_CLIENT_ID
-        value: REPLACE-WITH-AUTH0-CLIENT-ID
+        value: krDPzhHK4FzMXvQlM6bX9GeBjUlGYQGk
       - key: EMAIL_ENABLED
         value: 'false'
       - key: MODEL_PROFILE
