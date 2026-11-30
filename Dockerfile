@@ -18,7 +18,7 @@ COPY apps/web apps/web
 RUN pnpm --filter @scopesteps/web build
 
 
-FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
 
 
 FROM python:3.14-slim AS python
