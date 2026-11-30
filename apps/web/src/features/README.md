@@ -67,7 +67,7 @@ publishing and who may publish; on the current approved version, Publish to Jira
 server's preview of what is created, updated and closed, the publish's progress while the
 server sends it, and its failed items with a retry; the "Also publish to Jira" checkbox the
 approve modal shows while Jira is connected; and each published epic, story and task's Jira
-key, linking to the issue) and `health/`.
+key, linking to the issue), `health/` and `config/` (how the server is set up, from `GET /config`: while it sends no email, the email notification choices, the "Email the invitation" box and Resend email are hidden and invitations are shared by link).
 
 Each feature exposes its public components and hooks through `index.ts`. Other features and
 `app/` import only from that file; ESLint enforces this.

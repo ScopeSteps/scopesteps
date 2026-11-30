@@ -116,3 +116,15 @@ class EmailFailedError(UpstreamError):
 
     def __init__(self) -> None:
         super().__init__("The email could not be sent. Try again later, or copy the link instead.")
+
+
+class EmailDisabledError(UnavailableError):
+    """`EMAIL_ENABLED` is false on this server, so a request only email can complete is refused
+    rather than answered as if a message went out."""
+
+    code = "EMAIL_DISABLED"
+
+    def __init__(
+        self, message: str = "Email is turned off on this server. Copy the link instead."
+    ) -> None:
+        super().__init__(message)

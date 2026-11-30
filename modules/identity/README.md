@@ -79,9 +79,15 @@ short:
   Any member leaves with `DELETE .../members/{their own id}`. The last approver cannot leave, be
   removed or lower their own role: `409 LAST_APPROVER`. A stale role change is `409 MEMBER_CHANGED`.
 - Emails are sent after the transaction commits (`application/emails.py`, through the
-  `EmailSender` port; `infrastructure/email.py` has the SMTP adapter and an in-memory one for
-  tests). An approver's failed send is `502 EMAIL_FAILED`; an invitation whose first email failed
-  returns its link to copy instead (`email_sent: false`).
+  `EmailSender` port; `infrastructure/email.py` has the SMTP adapter, the null one bound while
+  email is off and an in-memory one for tests). An approver's failed send is `502 EMAIL_FAILED`;
+  an invitation whose first email failed returns its link to copy instead (`email_sent: false`).
+- While `EMAIL_ENABLED` is false (the default), invitations are shared by copied link. Inviting
+  with `send_email: true` and emailing an invitation are `503 EMAIL_DISABLED` before anything is
+  created, counted or replaced. Sign-up and confirmation resends are `503 EMAIL_DISABLED` too,
+  for every address, rather than saying "check your email" when nothing could arrive; signing up
+  from an invitation link still works, since the link proves the address. `GET /api/v1/config`
+  (served by `apps/api`) tells the web app, which then hides the email choices.
 - Each project action records one event through the `get_member_activity` port, which the
   composition root binds to `audit` (`member.invited`, `invitation.link_created`,
   `invitation.emailed`, `invitation.accepted`, `invitation.cancelled`, `member.roles_changed`,
@@ -92,8 +98,9 @@ short:
   finds no member.
 
 In development the API sends email over SMTP to the local Mailpit inbox (`just mail`, read it at
-http://localhost:8025). The settings are `APP_BASE_URL`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`,
-`SMTP_USERNAME` and `SMTP_PASSWORD` in `.env.example`.
+http://localhost:8025): `.env.example` sets `EMAIL_ENABLED=true`, though the code's default is
+off. The other settings are `APP_BASE_URL`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USERNAME` and `SMTP_PASSWORD`.
 
 ## Accounts
 

@@ -96,3 +96,14 @@ Editor, Approver, each including the ones below), a project's creator becomes it
 invitation carries one role, and modules check named permissions instead of role names
 ([ADR 0024](0024-one-ordered-role-per-project-member.md)). Who manages members, leaving and the
 last-approver rule are unchanged.
+
+2026-11-30: Email sits behind a setting, `EMAIL_ENABLED`, off by default, so a deployment can run
+before an email service is chosen. While it is off the composition root binds a sender that sends
+nothing, and everything that only email can complete says so with `503 EMAIL_DISABLED` instead of
+answering as if a message went out: inviting with the email option, emailing an invitation,
+sign-up and confirmation resends. Invitations are shared by copied link, and signing up from one
+still works. The public `GET /api/v1/config` tells the web app, which hides the email choices.
+Turning it on with the SMTP settings restores everything above unchanged. Sign-up is refused
+rather than answered with the usual `202` because no confirmation could arrive; the answer is the
+same for every address, so it still reveals nothing. What this record decides is otherwise
+unchanged.

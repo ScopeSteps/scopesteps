@@ -49,17 +49,29 @@ WEAK_HASHER = Argon2PasswordHasher(PasswordHasher(time_cost=1, memory_cost=8, pa
 class World:
     """The demo project with its seeded approver, editor and viewer, each in their own browser."""
 
-    def __init__(self, make_client: ClientFactory, database_url: str, password: str) -> None:
+    def __init__(
+        self,
+        make_client: ClientFactory,
+        database_url: str,
+        password: str,
+        *,
+        email_enabled: bool = True,
+    ) -> None:
         self.make_client = make_client
         self.database_url = database_url
         self.password = password
+        self.email_enabled = email_enabled
         self.mail = RecordingEmailSender()
         self.browsers: dict[str, TestClient] = {}
 
     def browser(self, name: str = "anonymous", **client: Any) -> TestClient:
         if name not in self.browsers:
             app_client = self.make_client(
-                self.database_url, auth_mode="session", app_base_url=BASE_URL, **client
+                self.database_url,
+                auth_mode="session",
+                app_base_url=BASE_URL,
+                email_enabled=self.email_enabled,
+                **client,
             )
             app_client.app.state.email_sender = self.mail  # type: ignore[attr-defined]
             self.browsers[name] = app_client
@@ -123,13 +135,17 @@ class World:
 
 
 @pytest.fixture
-def world(migrated_database_url: str, make_client: ClientFactory) -> World:
+def world(
+    migrated_database_url: str, make_client: ClientFactory, request: pytest.FixtureRequest
+) -> World:
+    """Email is on unless a test parametrizes it indirectly with False."""
     password = secrets.token_urlsafe(16)
     engine = create_database_engine(migrated_database_url)
     with create_session_factory(engine)() as session:
         seed(session, account_password=password, hasher=WEAK_HASHER)
     engine.dispose()
-    return World(make_client, migrated_database_url, password)
+    email_enabled: bool = getattr(request, "param", True)
+    return World(make_client, migrated_database_url, password, email_enabled=email_enabled)
 
 
 def _error(response: Response, status: int, code: str) -> Json:
@@ -398,6 +414,71 @@ def test_a_failed_invitation_email_keeps_the_invitation_and_returns_its_link(
     assert body["link"].startswith(f"{BASE_URL}/invite/")
     _error(resend, 502, "EMAIL_FAILED")
     assert world.events("invitation.emailed") == []
+
+
+# With email off
+
+EMAIL_OFF = pytest.mark.parametrize("world", [False], ids=["email off"], indirect=True)
+
+
+@EMAIL_OFF
+def test_with_email_off_an_invitation_is_shared_by_link_and_joins(world: World) -> None:
+    created = world.invite(NEWCOMER, "editor")
+    token = _token(created.json()["link"])
+
+    joined = world.browser().post(
+        f"/api/v1/invitations/{token}/sign-up",
+        json={"display_name": "New Person", "password": STRONG},
+    )
+
+    assert (created.status_code, created.json()["email_sent"]) == (201, False)
+    assert joined.status_code == 200, joined.text
+    assert world.mail.sent == []
+
+
+@EMAIL_OFF
+def test_with_email_off_asking_to_email_an_invitation_is_refused_and_changes_nothing(
+    world: World,
+) -> None:
+    link = world.invitation_link(OUTSIDER)
+    (waiting,) = world.approver.get(INVITATIONS).json()["invitations"]
+
+    invite = world.invite(NEWCOMER, send_email=True)
+    resend = world.approver.post(f"{INVITATIONS}/{waiting['id']}/email")
+
+    for response in (invite, resend):
+        body = _error(response, 503, "EMAIL_DISABLED")
+        assert body["retryable"] is False
+        assert "Copy the link" in body["message"]
+    assert [i["email"] for i in world.approver.get(INVITATIONS).json()["invitations"]] == [OUTSIDER]
+    assert world.browser().get(f"/api/v1/invitations/{_token(link)}").status_code == 200, (
+        "the link already shared still works"
+    )
+    assert world.mail.sent == []
+    assert world.events("invitation.emailed") == []
+
+
+@EMAIL_OFF
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        (
+            "/api/v1/auth/sign-up",
+            {"display_name": "New Person", "email": NEWCOMER, "password": STRONG},
+        ),
+        ("/api/v1/auth/resend-verification", {"email": NEWCOMER}),
+    ],
+    ids=["sign-up", "resend"],
+)
+def test_with_email_off_sign_up_by_email_is_refused_instead_of_saying_check_your_email(
+    world: World, path: str, body: Json
+) -> None:
+    response = world.browser().post(path, json=body)
+
+    message = _error(response, 503, "EMAIL_DISABLED")["message"]
+    assert "invitation link" in message
+    assert world.rows(select(UserRecord.email).where(UserRecord.email == NEWCOMER)) == []
+    assert world.mail.sent == []
 
 
 # Joining

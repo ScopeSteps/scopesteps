@@ -47,6 +47,10 @@ class Settings(BaseSettings):
 
     # Where links in emails point: the web app's address as people reach it.
     app_base_url: str = "http://localhost:5173"
+    # Email switch. Off by default: nothing is sent or queued, invitations are shared by link,
+    # and sign-up by email and emailing an invitation answer `503 EMAIL_DISABLED`. In-app
+    # notifications are unchanged. Turn it on with the SMTP settings below (ADR 0019, 0021).
+    email_enabled: bool = False
     # Emails (sign-up confirmation, invitations) go out over SMTP, which Postmark, Resend and
     # Amazon SES all accept, so switching service is a settings change (ADR 0019). The defaults
     # are the local Mailpit inbox from `just mail`, so development never emails a real person.

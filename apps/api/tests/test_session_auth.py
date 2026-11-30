@@ -38,6 +38,7 @@ PUBLIC_ROUTES = {
     ("post", "/api/v1/auth/resend-verification"),
     ("get", "/api/v1/invitations/{token}"),
     ("post", "/api/v1/invitations/{token}/sign-up"),
+    ("get", "/api/v1/config"),
 }
 COOKIE = "scopesteps_session"
 WEB_ORIGIN = "http://localhost:5173"

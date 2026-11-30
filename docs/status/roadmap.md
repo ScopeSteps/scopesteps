@@ -82,6 +82,9 @@ Should have:
       (SSPOC-166), test site and automatic deploys (SSPOC-167), real emails (SSPOC-168), and
       invite-only sign-up, privacy terms and a spending cap (SSPOC-169: BE SSPOC-170, FE
       SSPOC-171)
+  - [ ] Email off but ready: `EMAIL_ENABLED` (off by default), nothing queued while off,
+        `GET /api/v1/config`, email choices hidden in the web app (branch `feat/email-flag`,
+        in review). Real emails then need only the setting and the SMTP service.
 
 Could have:
 

@@ -317,6 +317,19 @@
         "title": "AnswerRequest",
         "type": "object"
       },
+      "AppConfigResponse": {
+        "description": "Public: it says which features are on, never a setting's value or a secret.",
+        "properties": {
+          "email_enabled": {
+            "description": "False: nothing is emailed, so the app hides email choices and invitations are shared by link only.",
+            "title": "Email Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": ["email_enabled"],
+        "title": "AppConfigResponse",
+        "type": "object"
+      },
       "ApproveRequest": {
         "description": "Approval binds to exact content: a stale revision, hash or baseline returns 409.",
         "properties": {
@@ -4319,7 +4332,7 @@
           },
           "send_email": {
             "default": true,
-            "description": "Email the link; otherwise it is returned to copy.",
+            "description": "Email the link; otherwise it is returned to copy. While email is off (`GET /config`), only false is accepted.",
             "title": "Send Email",
             "type": "boolean"
           }
@@ -8780,7 +8793,7 @@
     },
     "/api/v1/auth/resend-verification": {
       "post": {
-        "description": "Send a new confirmation link to an account that has not confirmed its email. The answer\nis the same for every address.",
+        "description": "Send a new confirmation link to an account that has not confirmed its email. The answer\nis the same for every address; with email off it is `503 EMAIL_DISABLED` for every one.",
         "operationId": "resend_verification_api_v1_auth_resend_verification_post",
         "requestBody": {
           "content": {
@@ -8891,7 +8904,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Resend Verification",
@@ -9103,7 +9116,7 @@
     },
     "/api/v1/auth/sign-up": {
       "post": {
-        "description": "Create an account that can sign in once its email is confirmed by the link sent to it.\n\nThe answer is the same whether or not the address has an account; an existing owner is told\nby email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`.",
+        "description": "Create an account that can sign in once its email is confirmed by the link sent to it.\n\nThe answer is the same whether or not the address has an account; an existing owner is told\nby email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`. With email\noff nobody could confirm, so every sign-up is `503 EMAIL_DISABLED`; an invitation link still\ncreates an account.",
         "operationId": "sign_up_api_v1_auth_sign_up_post",
         "requestBody": {
           "content": {
@@ -9214,7 +9227,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Sign Up",
@@ -11192,6 +11205,36 @@
         },
         "summary": "Edit Comment",
         "tags": ["discussions"]
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "description": "How this server is set up, for the web app. Needs no session.",
+        "operationId": "get_app_config_api_v1_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get App Config",
+        "tags": ["config"]
       }
     },
     "/api/v1/invitations/{token}": {
@@ -14438,7 +14481,7 @@
     },
     "/api/v1/projects/{project_id}/invitations/{invitation_id}/email": {
       "post": {
-        "description": "Email a new link for the invitation; the previous one stops working. Approver only, at\nmost 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email\nservice refuses it.",
+        "description": "Email a new link for the invitation; the previous one stops working. Approver only, at\nmost 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email\nservice refuses it, `503 EMAIL_DISABLED` while email is off.",
         "operationId": "email_invitation_api_v1_projects__project_id__invitations__invitation_id__email_post",
         "parameters": [
           {
@@ -14571,7 +14614,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Email Invitation",
@@ -15782,7 +15825,7 @@
         "tags": ["identity"]
       },
       "post": {
-        "description": "Invite an email with a role. Approver only. Every invitation gets a personal\nlink that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;\nalready invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still\nstands and its link is returned to copy.",
+        "description": "Invite an email with a role. Approver only. Every invitation gets a personal\nlink that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;\nalready invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still\nstands and its link is returned to copy. `send_email` while email is off is\n`503 EMAIL_DISABLED`, and nothing is created.",
         "operationId": "invite_member_api_v1_projects__project_id__members_post",
         "parameters": [
           {
@@ -15905,7 +15948,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Invite Member",

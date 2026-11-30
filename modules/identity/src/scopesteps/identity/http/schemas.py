@@ -111,7 +111,9 @@ class InviteRequest(BaseModel):
     email: str = Field(min_length=1, max_length=MAX_EMAIL_LENGTH)
     role: GrantableRole = Field(description="Each role includes the ones below it (ADR 0024).")
     send_email: bool = Field(
-        default=True, description="Email the link; otherwise it is returned to copy."
+        default=True,
+        description="Email the link; otherwise it is returned to copy. While email is off "
+        "(`GET /config`), only false is accepted.",
     )
 
 

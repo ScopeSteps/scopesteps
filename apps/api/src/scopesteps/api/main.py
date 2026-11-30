@@ -29,7 +29,7 @@ from scopesteps.agent.client import (
     unscripted_provider,
 )
 from scopesteps.agent.http.router import resolve_change_outcome_recorder
-from scopesteps.api import health
+from scopesteps.api import config, health
 from scopesteps.api.after_approval import resolve_after_approval
 from scopesteps.api.cross_site import CrossSiteRequestGuard
 from scopesteps.api.errors import ERROR_RESPONSES, register_error_handlers
@@ -78,11 +78,16 @@ from scopesteps.identity.http.auth import (
     session_cookie,
 )
 from scopesteps.identity.http.router import public_router as identity_public_router
-from scopesteps.identity.infrastructure.email import SmtpEmailSender, SmtpSettings
+from scopesteps.identity.infrastructure.email import (
+    NullEmailSender,
+    SmtpEmailSender,
+    SmtpSettings,
+)
 from scopesteps.identity.infrastructure.passwords import Argon2PasswordHasher
 from scopesteps.identity.infrastructure.repository import SqlUserDirectory
 from scopesteps.infrastructure.database import create_database_engine, create_session_factory
 from scopesteps.jira_integration.client import JiraRuntime, jira_runtime, valid_key
+from scopesteps.kernel.email import EmailSender
 from scopesteps.projects.client import (
     get_dashboard_reader,
     get_people_recorder,
@@ -133,18 +138,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = create_session_factory(engine)
     app.state.auth = authentication(settings)
     app.state.links = Links(base_url=settings.app_base_url.rstrip("/"))
-    app.state.email_sender = SmtpEmailSender(
-        SmtpSettings(
-            host=settings.smtp_host,
-            port=settings.smtp_port,
-            sender=settings.email_from,
-            username=settings.smtp_username,
-            password=None
-            if settings.smtp_password is None
-            else settings.smtp_password.get_secret_value(),
-        )
+    app.state.email_enabled = settings.email_enabled
+    app.state.email_sender = email_sender(settings)
+    app.state.notification_job = NotificationJob(
+        app.state, settings.app_base_url.rstrip("/"), email_enabled=settings.email_enabled
     )
-    app.state.notification_job = NotificationJob(app.state, settings.app_base_url.rstrip("/"))
     redact_link_tokens_in_access_log()
     otlp = settings.otlp_export()
     telemetry: Telemetry | None = None if otlp is None else otlp_telemetry(otlp)
@@ -209,6 +207,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
 
     app.include_router(health.router)
+    app.include_router(config.router, prefix=API_PREFIX)
     if "identity" in settings.enabled_modules:
         app.include_router(identity_public_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     for module_name in settings.enabled_modules:
@@ -221,6 +220,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.web_dist_dir is not None:
         mount_web_app(app, settings.web_dist_dir)
     return app
+
+
+def email_sender(settings: Settings) -> EmailSender:
+    if not settings.email_enabled:
+        return NullEmailSender()
+    return SmtpEmailSender(
+        SmtpSettings(
+            host=settings.smtp_host,
+            port=settings.smtp_port,
+            sender=settings.email_from,
+            username=settings.smtp_username,
+            password=None
+            if settings.smtp_password is None
+            else settings.smtp_password.get_secret_value(),
+        )
+    )
 
 
 def jira_runtime_for(settings: Settings) -> JiraRuntime:

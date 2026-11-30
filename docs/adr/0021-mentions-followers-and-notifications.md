@@ -73,3 +73,14 @@ Notifications are no longer about comments only (SSPOC-173). Four Jira kinds nam
 state of a project's Jira token instead of a thread and a comment, and carry counts, never names
 or text; emails for them are batched by that subject the way comment emails are batched by
 thread. The rest of this decision is unchanged.
+
+## Note (2026-11-30)
+
+Email can be switched off with `EMAIL_ENABLED`, and is off by default (the note of the same date
+on [ADR 0019](0019-accounts-invitations-and-project-roles.md)). While it is off, the background
+job still clears expired notifications, but instead of sending it settles every notification
+waiting for an email as not sent, on every tick. Nothing waits, so turning email on later never
+emails notifications from while it was off: a waiting notification has no age limit, and without
+this it would be sent however old. In-app notifications, the bell and the saved email choices are
+unchanged; the web app hides the choices while email is off. The rest of this decision is
+unchanged.

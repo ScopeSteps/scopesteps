@@ -4,6 +4,7 @@ import type { SubmitEvent } from 'react';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { TextField } from '@/components/TextField';
+import { useEmailEnabled } from '@/features/config';
 import { useMemberCommands } from '@/features/identity';
 import type { GrantableRole } from '@/features/identity';
 import { describeError } from '@/lib/apiError';
@@ -21,12 +22,14 @@ interface InviteMemberModalProps {
 
 /**
  * Invites an email with the role chosen, Viewer unless the approver picks another. The link is
- * emailed by default; once invited it can also be copied to share another way.
+ * emailed by default while the server sends email; otherwise, and on request, it is shown to copy.
  */
 export function InviteMemberModal({ projectId, onClose }: InviteMemberModalProps) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<GrantableRole>('viewer');
-  const [sendEmail, setSendEmail] = useState(true);
+  const emailEnabled = useEmailEnabled();
+  const [emailChosen, setEmailChosen] = useState(true);
+  const sendEmail = emailEnabled && emailChosen;
   const [problem, setProblem] = useState<{ field: 'email' | null; message: string }>();
   const { invite } = useMemberCommands(projectId);
   const done = invite.data;
@@ -110,17 +113,19 @@ export function InviteMemberModal({ projectId, onClose }: InviteMemberModalProps
           focusOnMount
         />
         <RoleChoice value={role} onChange={setRole} />
-        <label className="flex cursor-pointer items-center gap-2.5">
-          <input
-            type="checkbox"
-            className="size-4 accent-accent"
-            checked={sendEmail}
-            onChange={(event) => {
-              setSendEmail(event.currentTarget.checked);
-            }}
-          />
-          Email the invitation
-        </label>
+        {emailEnabled && (
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <input
+              type="checkbox"
+              className="size-4 accent-accent"
+              checked={emailChosen}
+              onChange={(event) => {
+                setEmailChosen(event.currentTarget.checked);
+              }}
+            />
+            Email the invitation
+          </label>
+        )}
         <p className="text-xs text-subtle">
           Every invitation has a personal link. It works once, for this email only, and expires in 7
           days.

@@ -90,12 +90,15 @@ def make_client() -> Iterator[ClientFactory]:
         # Acts as the Local Reviewer unless a test asks for `auth_mode="session"`. A first draft
         # suggests no tasks by itself unless a test asks, as the scripted models answer no task
         # call; test_tasks_after_draft.py covers it. Models are scripted (the `fake` profile).
+        # Email is on, as the email tests swap in a RecordingEmailSender; tests of email off pass
+        # `email_enabled=False`.
         values = {
             "app_env": "test",
             "auth_mode": "local",
             "database_url": database_url,
             "run_suggest_tasks_after_draft": False,
             "model_profile": "fake",
+            "email_enabled": True,
             **settings,
         }
         app = create_app(Settings.model_validate(values))

@@ -180,7 +180,10 @@ from through a port the composition root binds.
 Mentions and replies become notifications in the comment's transaction, through
 `notifications.client`. `apps/api` runs a background job, one daemon thread per process, that
 sends batched emails and clears old notifications
-([ADR 0021](../adr/0021-mentions-followers-and-notifications.md)).
+([ADR 0021](../adr/0021-mentions-followers-and-notifications.md)). Email is off unless
+`EMAIL_ENABLED` is true: the composition root then binds a sender that sends nothing, the job
+settles waiting emails unsent instead of sending them, and the public `GET /api/v1/config` tells
+the web app to hide email choices.
 
 ## Model access and evaluation
 

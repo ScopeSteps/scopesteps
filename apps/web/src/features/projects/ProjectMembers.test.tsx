@@ -192,6 +192,41 @@ describe('The members panel for an approver', () => {
     expect(sent[0]?.body).toMatchObject({ send_email: false });
   });
 
+  it('offers only the link while the server sends no email', async () => {
+    as(APPROVER, 'approver');
+    let answered = false;
+    server.use(
+      http.get(`${API}/config`, () => {
+        answered = true;
+        return HttpResponse.json({ email_enabled: false });
+      }),
+    );
+    const sent = record(() =>
+      HttpResponse.json({ invitation: INVITATION, link: LINK, email_sent: false }, { status: 201 }),
+    );
+    renderApp(`/projects/${PROJECT_ID}/chat`);
+    const panel = await openMembers();
+    const pending = within(await panel.findByRole('list', { name: 'Pending invitations' }));
+    await waitFor(() => {
+      expect(answered).toBe(true);
+    });
+
+    expect(pending.getByRole('button', { name: /^Copy a new link/ })).toBeVisible();
+    expect(pending.queryByRole('button', { name: /^Email the invitation/ })).toBeNull();
+    await userEvent.click(panel.getByRole('button', { name: 'Invite people' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Invite people' }));
+    expect(dialog.queryByRole('checkbox', { name: 'Email the invitation' })).toBeNull();
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Email' }), 'pending@example.test');
+    await userEvent.click(dialog.getByRole('button', { name: 'Invite' }));
+
+    const ready = within(await screen.findByRole('dialog', { name: 'Invitation ready' }));
+    expect(ready.getByText(/Share the link below privately/)).toBeVisible();
+    expect(ready.queryByText(/could not be sent/)).toBeNull();
+    expect(ready.getByRole('button', { name: 'Copy link' })).toBeVisible();
+    expect(sent[0]?.body).toMatchObject({ send_email: false });
+    await expectNoAccessibilityViolations();
+  });
+
   it('shows a pending invitation, makes a new link after warning, resends and cancels it', async () => {
     as(APPROVER, 'approver');
     const writeText = vi.fn(() => Promise.resolve());

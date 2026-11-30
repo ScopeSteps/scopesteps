@@ -59,6 +59,10 @@ class EmailQueue(Protocol):
         """Their email has been decided; `waiting` leaves them out from now on."""
         ...
 
+    def settle_all_waiting(self) -> int:
+        """Decides every waiting email as not sent, however many; returns how many."""
+        ...
+
     def commit(self) -> None: ...
 
     def rollback(self) -> None: ...
@@ -99,6 +103,14 @@ def send_due_emails(queue: EmailQueue, context: EmailContext, now: datetime) -> 
         if message is not None and _deliver(context.sender, message):
             sent += 1
     return sent
+
+
+def skip_due_emails(queue: EmailQueue) -> int:
+    """With email off: every notification waiting for an email is settled unsent, so none is
+    left to send once email is turned on. The in-app notifications stand."""
+    skipped = queue.settle_all_waiting()
+    queue.commit()
+    return skipped
 
 
 def notification_link(base_url: str, notification: Notification) -> str:
