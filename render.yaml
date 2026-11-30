@@ -6,8 +6,8 @@ services:
     name: scopesteps-web
     runtime: docker
     plan: free
-    # Fixed once created; keep it the same as the database's.
-    region: oregon
+    # Ohio: closest to the team (Chicago). Fixed once created; keep it the same as the database's.
+    region: ohio
     branch: main
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -62,7 +62,7 @@ services:
 databases:
   - name: scopesteps-db
     plan: free
-    region: oregon
+    region: ohio
     databaseName: scopesteps
     user: scopesteps
     # The major version CI migrates against.
