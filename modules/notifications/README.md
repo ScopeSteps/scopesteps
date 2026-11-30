@@ -26,7 +26,9 @@ after a retry tells nobody twice.
 
 Other modules import only `scopesteps.notifications.client`. `notifier(session)` gives
 `discussions` and `jira_integration` `notify`, and `discussions` `withdraw`, which join its
-transaction; who gets told is the caller's decision. The composition root's job calls `send_due_emails` and `delete_expired_notifications`.
+transaction; who gets told is the caller's decision. The composition root's job calls
+`send_due_emails` and `delete_expired_notifications`, or `skip_due_emails` instead of sending
+while email is off.
 The module reads names through `identity.client`, `projects.client` and `backlog.client`.
 
 ## What is where
@@ -61,5 +63,9 @@ idempotent, so these routes take no `Idempotency-Key`.
 - **Email.** At most one per person and thread (or Jira subject) every 15 minutes. What arrives inside a window goes
   out as one batch when it ends, unless it stopped being news.
 - **Failures.** One retry, then the email is dropped and logged by kind, with no address.
+- **Email off.** While `EMAIL_ENABLED` is false (the default), every tick settles whatever waits
+  for an email as not sent, so nothing piles up and turning email on later never emails old
+  notifications. In-app notifications and the daily clean-up are unchanged. The web app hides
+  the email choices (`GET /api/v1/config`); the saved choices are kept for when email returns.
 
 Tested through the API in `apps/api/tests/test_notifications.py`.

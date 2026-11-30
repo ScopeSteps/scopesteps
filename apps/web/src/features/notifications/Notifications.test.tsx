@@ -520,4 +520,27 @@ describe('Email choices in the profile', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your choice was not saved.');
   });
+
+  it('hides the email choices while the server sends no email', async () => {
+    serveSettings();
+    serve([]);
+    let answered = false;
+    server.use(
+      http.get(`${API}/config`, () => {
+        answered = true;
+        return HttpResponse.json({ email_enabled: false });
+      }),
+    );
+    const user = userEvent.setup();
+    await openProfile(user);
+
+    const settings = await screen.findByRole('dialog', { name: 'Your settings' });
+    await within(settings).findByRole('heading', { name: 'Profile' });
+    await waitFor(() => {
+      expect(answered).toBe(true);
+    });
+
+    expect(within(settings).queryByRole('region', { name: 'Email notifications' })).toBeNull();
+    expect(within(settings).queryByRole('checkbox')).toBeNull();
+  });
 });

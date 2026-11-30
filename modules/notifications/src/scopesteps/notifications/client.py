@@ -67,6 +67,12 @@ def send_due_emails(
     return emails.send_due_emails(SqlEmailQueue(session), context, now)
 
 
+def skip_due_emails(session: Session) -> int:
+    """For the background job while email is off: nothing waits for an email any more, so
+    turning email on later sends only what is new. Commits."""
+    return emails.skip_due_emails(SqlEmailQueue(session))
+
+
 def delete_expired_notifications(session: Session, now: datetime) -> int:
     """Past their retention, in the caller's transaction."""
     return notifications.delete_expired(SqlNotificationStore(session), now)
@@ -80,4 +86,5 @@ __all__ = [
     "delete_expired_notifications",
     "notifier",
     "send_due_emails",
+    "skip_due_emails",
 ]

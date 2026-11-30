@@ -5,6 +5,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { Tag } from '@/components/Tag';
+import { useEmailEnabled } from '@/features/config';
 import {
   CURRENT_USER_KEY,
   GRANTABLE_ROLES,
@@ -248,6 +249,7 @@ function PendingInvitations({
   onCopy: (invitation: Invitation) => void;
 }) {
   const { emailInvitation, cancel } = useMemberCommands(projectId);
+  const emailEnabled = useEmailEnabled();
   const failure = emailInvitation.error ?? cancel.error;
   if (error) {
     return (
@@ -298,17 +300,19 @@ function PendingInvitations({
               >
                 Copy link
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={`Email the invitation to ${invitation.email} again`}
-                disabled={emailInvitation.isPending}
-                onClick={() => {
-                  emailInvitation.mutate(invitation.id);
-                }}
-              >
-                Resend email
-              </Button>
+              {emailEnabled && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Email the invitation to ${invitation.email} again`}
+                  disabled={emailInvitation.isPending}
+                  onClick={() => {
+                    emailInvitation.mutate(invitation.id);
+                  }}
+                >
+                  Resend email
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"

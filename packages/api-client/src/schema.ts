@@ -36,7 +36,7 @@ export interface paths {
     /**
      * Resend Verification
      * @description Send a new confirmation link to an account that has not confirmed its email. The answer
-     *     is the same for every address.
+     *     is the same for every address; with email off it is `503 EMAIL_DISABLED` for every one.
      */
     post: operations['resend_verification_api_v1_auth_resend_verification_post'];
     delete?: never;
@@ -101,7 +101,9 @@ export interface paths {
      * @description Create an account that can sign in once its email is confirmed by the link sent to it.
      *
      *     The answer is the same whether or not the address has an account; an existing owner is told
-     *     by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`.
+     *     by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`. With email
+     *     off nobody could confirm, so every sign-up is `503 EMAIL_DISABLED`; an invitation link still
+     *     creates an account.
      */
     post: operations['sign_up_api_v1_auth_sign_up_post'];
     delete?: never;
@@ -452,6 +454,26 @@ export interface paths {
      *     `COMMENT_CHANGED` with `details.current_revision` when `expected_revision` is stale.
      */
     patch: operations['edit_comment_api_v1_comments__comment_id__patch'];
+    trace?: never;
+  };
+  '/api/v1/config': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get App Config
+     * @description How this server is set up, for the web app. Needs no session.
+     */
+    get: operations['get_app_config_api_v1_config_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/v1/invitations/{token}': {
@@ -977,7 +999,7 @@ export interface paths {
      * Email Invitation
      * @description Email a new link for the invitation; the previous one stops working. Approver only, at
      *     most 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email
-     *     service refuses it.
+     *     service refuses it, `503 EMAIL_DISABLED` while email is off.
      */
     post: operations['email_invitation_api_v1_projects__project_id__invitations__invitation_id__email_post'];
     delete?: never;
@@ -1148,7 +1170,8 @@ export interface paths {
      * @description Invite an email with a role. Approver only. Every invitation gets a personal
      *     link that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;
      *     already invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still
-     *     stands and its link is returned to copy.
+     *     stands and its link is returned to copy. `send_email` while email is off is
+     *     `503 EMAIL_DISABLED`, and nothing is created.
      */
     post: operations['invite_member_api_v1_projects__project_id__members_post'];
     delete?: never;
@@ -1985,6 +2008,17 @@ export interface components {
        * @default false
        */
       skip: boolean;
+    };
+    /**
+     * AppConfigResponse
+     * @description Public: it says which features are on, never a setting's value or a secret.
+     */
+    AppConfigResponse: {
+      /**
+       * Email Enabled
+       * @description False: nothing is emailed, so the app hides email choices and invitations are shared by link only.
+       */
+      email_enabled: boolean;
     };
     /**
      * ApproveRequest
@@ -4044,7 +4078,7 @@ export interface components {
       role: 'viewer' | 'editor' | 'approver';
       /**
        * Send Email
-       * @description Email the link; otherwise it is returned to copy.
+       * @description Email the link; otherwise it is returned to copy. While email is off (`GET /config`), only false is accepted.
        * @default true
        */
       send_email: boolean;
@@ -6491,7 +6525,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -6782,7 +6816,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -8273,6 +8307,35 @@ export interface operations {
       };
       /** @description Service Unavailable */
       503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_app_config_api_v1_config_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppConfigResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
         headers: {
           [name: string]: unknown;
         };
@@ -11065,7 +11128,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -12262,7 +12325,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;

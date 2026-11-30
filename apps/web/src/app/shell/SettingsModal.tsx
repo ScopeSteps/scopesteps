@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/Icon';
 import { Modal } from '@/components/Modal';
+import { useEmailEnabled } from '@/features/config';
 import { ProfileSettings } from '@/features/identity';
 import { NotificationPreferences } from '@/features/notifications';
 import { cx } from '@/lib/cx';
@@ -27,6 +28,7 @@ interface SettingsModalProps {
 /** The user's own settings. A section is added to the navigation by the work that delivers it. */
 export function SettingsModal({ projectId, onClose }: SettingsModalProps) {
   const [section, setSection] = useState<Section>('profile');
+  const emailEnabled = useEmailEnabled();
 
   return (
     <Modal title="Your settings" onClose={onClose} wide flush>
@@ -62,7 +64,7 @@ export function SettingsModal({ projectId, onClose }: SettingsModalProps) {
           {section === 'profile' && (
             <>
               <ProfileSettings />
-              <NotificationPreferences />
+              {emailEnabled && <NotificationPreferences />}
             </>
           )}
           {section === 'appearance' && <AppearanceSettings />}
