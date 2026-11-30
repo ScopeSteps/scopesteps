@@ -27,6 +27,20 @@ updates:
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
 
+  # The base images in the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Must match .node-version and the Python in pyproject.toml; bump them together.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

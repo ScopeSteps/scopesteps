@@ -1,0 +1,29 @@
+# Allow-list: the image is built from these paths only, so a new file (a .env, a local database,
+# evaluation data) stays out of the build context unless it is added here (ADR 0033).
+*
+
+!pyproject.toml
+!uv.lock
+!apps/api/
+!packages/kernel/
+!packages/infrastructure/
+!modules/
+# Only its manifest: uv checks the lockfile against every workspace member.
+!evals/pyproject.toml
+
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/web/
+!packages/api-client/
+# Only its manifest: pnpm checks the lockfile against every workspace package.
+!e2e/package.json
+
+**/node_modules/
+**/__pycache__/
+**/.venv/
+**/tests/
+**/*.tsbuildinfo
+apps/web/dist/
+.env
+.env.*

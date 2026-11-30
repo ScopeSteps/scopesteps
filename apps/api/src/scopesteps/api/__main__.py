@@ -9,7 +9,9 @@ def main() -> None:
         "scopesteps.api.main:create_app",
         factory=True,
         host=settings.api_host,
-        port=settings.api_port,
+        port=settings.listen_port,
+        proxy_headers=True,
+        forwarded_allow_ips=settings.forwarded_allow_ips,
         reload=settings.app_env == "local",
     )
 
