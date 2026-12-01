@@ -81,6 +81,12 @@ class SqlUserRepository:
             return None
         return ProviderSubject(issuer=record.idp_issuer, subject=record.idp_subject)
 
+    def hand_over_to_provider(self, user_id: UserId, *, display_name: str | None) -> None:
+        values: dict[str, object] = {"password_hash": None}
+        if display_name is not None:
+            values["display_name"] = display_name
+        self._session.execute(update(UserRecord).where(UserRecord.id == user_id).values(values))
+
     def link_provider_subject(self, user_id: UserId, subject: ProviderSubject) -> None:
         self._session.flush()
         self._session.execute(

@@ -78,7 +78,8 @@ port; `infrastructure/oidc.py` is the Authlib adapter over the provider's discov
 - `GET /auth/callback` checks the state, exchanges the code and checks the ID token (signature,
   `iss`, `aud`, `exp`, `nonce`). It finds the user by `(idp_issuer, idp_subject)`; otherwise a
   verified email links the account with that email, or creates one while the email has an open
-  invitation. It then starts the same session and cookie as a password sign-in and redirects to
+  invitation. Linking clears the account's password, and an unconfirmed account also takes the
+  provider's name, so nobody who pre-registered the address keeps a way in. It then starts the same session and cookie as a password sign-in and redirects to
   `next`. A refusal redirects to `/sign-in-problem?reason=<code>&next=<page>` with
   `NOT_INVITED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LINKED_ELSEWHERE` or `SIGN_IN_FAILED`, and starts
   no session.

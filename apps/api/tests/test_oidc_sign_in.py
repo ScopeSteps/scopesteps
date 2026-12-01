@@ -11,10 +11,11 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from scopesteps.api.seed import DEMO_PROJECT_ID, LOCAL_REVIEWER_ID, SEED_ACCOUNTS
 from scopesteps.identity.application.sign_in import (
@@ -29,6 +30,7 @@ from scopesteps.identity.domain.tokens import hash_link_token
 from scopesteps.identity.http.oidc import OidcSignIn
 from scopesteps.identity.infrastructure.login_state import LoginStateSigner
 from scopesteps.identity.infrastructure.orm import InvitationRecord, SessionRecord, UserRecord
+from scopesteps.identity.infrastructure.passwords import Argon2PasswordHasher
 from scopesteps.infrastructure.database import (
     create_database_engine,
     create_session_factory,
@@ -277,6 +279,46 @@ def test_a_refused_callback_opens_the_problem_page_without_a_session(
     assert browser.get(ME).status_code == 401
     assert _rows(seeded_database_url, select(UserRecord.id)) == users_before
     assert _rows(seeded_database_url, select(SessionRecord.id)) == []
+
+
+def _set_account(database_url: str, email: str, **values: object) -> None:
+    engine = create_database_engine(database_url)
+    with create_session_factory(engine)() as session:
+        session.execute(update(UserRecord).where(UserRecord.email == email).values(**values))
+        session.commit()
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("verified", "expected_name"),
+    [(False, "Sample Person"), (True, "Sample Editor")],
+    ids=["unconfirmed: password and name reset", "confirmed: password dropped"],
+)
+def test_linking_an_account_by_email_leaves_no_password_on_it(
+    browser: TestClient, seeded_database_url: str, verified: bool, expected_name: str
+) -> None:
+    hasher = Argon2PasswordHasher(PasswordHasher(time_cost=1, memory_cost=8, parallelism=1))
+    _set_account(
+        seeded_database_url,
+        EDITOR,
+        display_name="Sample Editor",
+        password_hash=hasher.hash("password-a-squatter-chose"),
+        email_verified_at=utc_now() if verified else None,
+    )
+
+    response = _come_back(browser, _log_in(browser))
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+    ((name, password_hash, verified_at),) = _rows(
+        seeded_database_url,
+        select(
+            UserRecord.display_name, UserRecord.password_hash, UserRecord.email_verified_at
+        ).where(UserRecord.email == EDITOR),
+    )
+    assert password_hash is None
+    assert name == expected_name
+    assert verified_at is not None
 
 
 @pytest.mark.parametrize(

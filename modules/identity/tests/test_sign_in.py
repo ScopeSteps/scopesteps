@@ -65,6 +65,7 @@ class InMemoryAccounts:
     def __init__(self, *users: User) -> None:
         self.users = {user.id: user for user in users}
         self.subjects: dict[UserId, ProviderSubject] = {}
+        self.password_hashes: dict[UserId, str] = {}
 
     def by_provider_subject(self, subject: ProviderSubject) -> User | None:
         for user_id, linked in self.subjects.items():
@@ -88,6 +89,11 @@ class InMemoryAccounts:
         user = self.users[user_id]
         if user.email_verified_at is None:
             self.users[user_id] = replace(user, email_verified_at=at)
+
+    def hand_over_to_provider(self, user_id: UserId, *, display_name: str | None) -> None:
+        self.password_hashes.pop(user_id, None)
+        if display_name is not None:
+            self.users[user_id] = replace(self.users[user_id], display_name=display_name)
 
 
 @dataclass
@@ -296,6 +302,41 @@ def test_a_new_account_is_named_by_the_provider_or_after_its_email(
     actor = identify(accounts, InMemoryInvitations({NEWCOMER_EMAIL}), _identity(name=claimed), NOW)
 
     assert actor.display_name == expected
+
+
+PRE_REGISTERED = User(
+    id=UserId(UUID("019a3a5e-0000-7000-8000-0000000000c1")),
+    email=NEWCOMER_EMAIL,
+    display_name="Someone Else",
+    created_at=NOW,
+)
+
+
+@pytest.mark.parametrize(
+    ("account", "expected_name"),
+    [
+        pytest.param(
+            PRE_REGISTERED, "Nia Newcomer", id="unconfirmed: reset to the provider's name"
+        ),
+        pytest.param(
+            replace(PRE_REGISTERED, display_name="Nia N.", email_verified_at=NOW),
+            "Nia N.",
+            id="confirmed: keeps its name",
+        ),
+    ],
+)
+def test_linking_an_account_by_email_drops_its_password(account: User, expected_name: str) -> None:
+    accounts = InMemoryAccounts(account)
+    accounts.password_hashes[account.id] = "a-password-someone-chose"
+
+    actor = identify(accounts, InMemoryInvitations(), _identity(), NOW)
+
+    assert actor.user_id == account.id
+    assert actor.display_name == expected_name
+    assert accounts.users[account.id].display_name == expected_name
+    assert account.id not in accounts.password_hashes, "only the provider signs it in now"
+    assert accounts.users[account.id].email_verified_at is not None
+    assert accounts.subjects[account.id] == _identity().subject
 
 
 def _started(provider: FakeProvider, return_to: str = "/projects/p1/chat") -> PendingSignIn:

@@ -119,6 +119,11 @@ class ProviderAccounts(Protocol):
 
     def mark_verified(self, user_id: UserId, at: datetime) -> None: ...
 
+    def hand_over_to_provider(self, user_id: UserId, *, display_name: str | None) -> None:
+        """Clear the password, so the account signs in only through the provider, and replace
+        the display name when one is given."""
+        ...
+
 
 class OpenInvitations(Protocol):
     def exists_for_email(self, email: str, now: datetime) -> bool:
@@ -233,6 +238,10 @@ def identify(
     the email: it links the account with that email, if that account is not linked to someone
     else, or creates one when the email has an invitation that still works. Anyone else is
     refused, so sign-ups at the provider alone never reach the app.
+
+    A linked account loses its password. One whose email nobody had confirmed also takes the
+    provider's name: whoever signed up with that address may not own it, and must not keep a
+    password or name on the account its owner now proves.
     """
     linked = accounts.by_provider_subject(identity.subject)
     if linked is not None:
@@ -244,9 +253,12 @@ def identify(
     if existing is not None:
         if accounts.provider_subject_of(existing.id) is not None:
             raise AccountLinkedElsewhereError
+        unconfirmed = existing.email_verified_at is None
+        display_name = _display_name(identity.name, email) if unconfirmed else None
+        accounts.hand_over_to_provider(existing.id, display_name=display_name)
         accounts.link_provider_subject(existing.id, identity.subject)
         accounts.mark_verified(existing.id, now)
-        return Actor(user_id=existing.id, display_name=existing.display_name)
+        return Actor(user_id=existing.id, display_name=display_name or existing.display_name)
     if not invitations.exists_for_email(email, now):
         raise NotInvitedError
     user = User(

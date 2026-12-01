@@ -54,7 +54,9 @@ JWT checks on every request. Posting our own password form to the provider is no
   `idp_subject`, unique together). On a person's first sign-in through the provider, an email the
   provider has verified (`email_verified` is JSON `true`) links the existing account with that
   email, unless that account is already linked to another subject. The local accounts are
-  synthetic, so no passwords move.
+  synthetic, so no passwords move. Linking clears the account's password, so it signs in only
+  through the provider; an account whose email nobody had confirmed also takes the provider's
+  name, so whoever pre-registered that address keeps no password or name on it.
 - **Invite-only.** A verified email with no account is let in only while some project has an open
   invitation for it; the callback then creates the account, already confirmed. Anyone else is
   refused, so a sign-up at Auth0 alone never reaches the app. Auth0 sign-ups stay on, since
