@@ -1,8 +1,9 @@
 import logging
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,12 @@ from scopesteps.identity.application import accounts, invitations, members
 from scopesteps.identity.application.accounts import Links
 from scopesteps.identity.application.invitations import IssuedLink, WaitingInvitation
 from scopesteps.identity.application.sessions import SignedIn, sign_in, sign_out, start_session
+from scopesteps.identity.application.sign_in import (
+    Callback,
+    finish_sign_in,
+    sign_out_at_provider,
+    start_sign_in,
+)
 from scopesteps.identity.application.users import (
     TeamMember,
     UpdateProfile,
@@ -32,14 +39,25 @@ from scopesteps.identity.client import (
     permissions_of,
 )
 from scopesteps.identity.domain.errors import (
+    AccountLinkedElsewhereError,
     EmailDisabledError,
     EmailFailedError,
     InvalidCredentialsError,
     MemberChangedError,
+    NotInvitedError,
+    ProviderEmailNotVerifiedError,
     SignInDisabledError,
+    SignInFailedError,
 )
 from scopesteps.identity.domain.invitation import Invitation, InvitationId
+from scopesteps.identity.domain.session import hash_session_token
 from scopesteps.identity.http.auth import CurrentActor, SessionAuth, session_cookie
+from scopesteps.identity.http.oidc import (
+    SIGNED_OUT_PATH,
+    oidc_sign_in,
+    refuse_passwords_under_oidc,
+    sign_in_problem_path,
+)
 from scopesteps.identity.http.schemas import (
     ChangeRoleRequest,
     CheckYourEmailResponse,
@@ -58,6 +76,7 @@ from scopesteps.identity.http.schemas import (
     ProjectMemberResponse,
     ProjectMembersResponse,
     ResendVerificationRequest,
+    SignedOutResponse,
     SignInRequest,
     SignUpRequest,
     UpdateProfileRequest,
@@ -92,7 +111,8 @@ SIGN_IN_REJECTIONS: dict[int | str, dict[str, Any]] = {
     },
     status.HTTP_503_SERVICE_UNAVAILABLE: {
         "model": ErrorResponse,
-        "description": "`SIGN_IN_DISABLED`: the server runs with local development authentication",
+        "description": "`SIGN_IN_DISABLED`: the server runs with local development "
+        "authentication, or signs in through an identity provider (`AUTH_MODE=oidc`)",
     },
 }
 
@@ -178,9 +198,7 @@ def sign_in_with_password(
 
     Any session the client already holds is ended first.
     """
-    auth = request.app.state.auth
-    if not isinstance(auth, SessionAuth):
-        raise SignInDisabledError
+    auth = _session_auth(request)
     users = SqlUserRepository(session)
     try:
         signed_in = sign_in(
@@ -220,6 +238,164 @@ def sign_out_of_session(request: Request, response: Response, session: SessionDe
     response.delete_cookie(
         cookie.name, path="/", secure=cookie.secure, httponly=True, samesite="lax"
     )
+
+
+PROVIDER_SIGN_IN_DISABLED: dict[int | str, dict[str, Any]] = {
+    status.HTTP_503_SERVICE_UNAVAILABLE: {
+        "model": ErrorResponse,
+        "description": "`SIGN_IN_DISABLED`: the server does not sign in through an identity "
+        "provider (`AUTH_MODE` is not `oidc`)",
+    },
+}
+# The account errors a callback turns into the web app's sign-in problem page, by their code.
+CALLBACK_REFUSALS = (
+    NotInvitedError,
+    ProviderEmailNotVerifiedError,
+    AccountLinkedElsewhereError,
+    SignInFailedError,
+)
+
+
+@public_router.get(
+    "/auth/login",
+    response_class=RedirectResponse,
+    status_code=status.HTTP_303_SEE_OTHER,
+    responses=PROVIDER_SIGN_IN_DISABLED,
+)
+def log_in_at_provider(
+    request: Request,
+    return_to: Annotated[
+        str | None,
+        Query(
+            alias="next",
+            max_length=2048,
+            description="The web app page to open afterwards, a path on this site. Anything "
+            "else is replaced by `/`.",
+        ),
+    ] = None,
+    screen: Annotated[
+        Literal["signup"] | None,
+        Query(description="`signup` opens the provider's sign-up screen, for an invitation."),
+    ] = None,
+) -> RedirectResponse:
+    """Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0034).
+
+    A browser navigation, not a fetch: the answer is a redirect, with the pending sign-in in a
+    short-lived signed cookie.
+    """
+    oidc = oidc_sign_in(request)
+    started = start_sign_in(
+        oidc.provider, return_to=return_to, sign_up=screen == "signup", now=utc_now()
+    )
+    response = RedirectResponse(started.url, status_code=status.HTTP_303_SEE_OTHER)
+    oidc.remember(response, started.pending)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@public_router.get(
+    "/auth/callback",
+    response_class=RedirectResponse,
+    status_code=status.HTTP_303_SEE_OTHER,
+    responses=PROVIDER_SIGN_IN_DISABLED,
+)
+def finish_provider_sign_in(
+    request: Request,
+    session: SessionDep,
+    state: Annotated[str | None, Query(max_length=512)] = None,
+    code: Annotated[str | None, Query(max_length=2048)] = None,
+    error: Annotated[str | None, Query(max_length=256)] = None,
+) -> RedirectResponse:
+    """Where the identity provider sends the browser back. On success it starts a session, as a
+    password sign-in does, and opens the page the sign-in started from.
+
+    Otherwise it opens the web app's `/sign-in-problem` page with `reason` set to the error code
+    (`NOT_INVITED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LINKED_ELSEWHERE` or `SIGN_IN_FAILED`) and
+    `next` set to that page.
+    """
+    oidc = oidc_sign_in(request)
+    auth = request.app.state.auth
+    if not isinstance(auth, SessionAuth):
+        raise SignInDisabledError
+    pending = oidc.recall(request)
+    users = SqlUserRepository(session)
+    try:
+        finished = finish_sign_in(
+            oidc.provider,
+            users,
+            SqlInvitationStore(session),
+            SqlSessionRepository(session),
+            auth.policy,
+            pending,
+            Callback(state=state, code=code, error=error),
+            presented_token=request.cookies.get(auth.cookie.name),
+            now=utc_now(),
+            sign_up_allowed=oidc.sign_up_allowed,
+        )
+        session.commit()
+    except CALLBACK_REFUSALS as refusal:
+        session.rollback()
+        logger.info(
+            "Sign-in through the identity provider refused",
+            extra={
+                "request_id": request.state.request_id,
+                "code": refusal.code,
+                "cause": refusal.cause if isinstance(refusal, SignInFailedError) else None,
+            },
+        )
+        return_to = "/" if pending is None else pending.return_to
+        response = RedirectResponse(
+            sign_in_problem_path(refusal.code, return_to), status_code=status.HTTP_303_SEE_OTHER
+        )
+        oidc.forget(response)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    logger.info(
+        "Signed in through the identity provider",
+        extra={
+            "request_id": request.state.request_id,
+            "user_id": str(finished.signed_in.actor.user_id),
+        },
+    )
+    response = RedirectResponse(finished.return_to, status_code=status.HTTP_303_SEE_OTHER)
+    oidc.forget(response)
+    _set_session_cookie(response, auth, finished.signed_in)
+    return response
+
+
+@public_router.post("/auth/logout", responses=PROVIDER_SIGN_IN_DISABLED)
+def log_out_at_provider(
+    request: Request, response: Response, session: SessionDep
+) -> SignedOutResponse:
+    """End the session here and return where the browser goes to sign out at the provider too.
+
+    The provider then sends the browser to the web app's `/signed-out` page. Succeeds without a
+    session as well. When the provider cannot be reached, our session still ends and
+    `logout_url` is `/signed-out` itself.
+    """
+    oidc = oidc_sign_in(request)
+    auth = request.app.state.auth
+    if not isinstance(auth, SessionAuth):
+        raise SignInDisabledError
+    token = request.cookies.get(auth.cookie.name)
+    sessions = SqlSessionRepository(session)
+    try:
+        logout_url = sign_out_at_provider(
+            oidc.provider, sessions, token_hash=None if not token else hash_session_token(token)
+        )
+    except SignInFailedError as failure:
+        logger.warning(
+            "Identity provider sign-out unavailable",
+            extra={"request_id": request.state.request_id, "cause": failure.cause},
+        )
+        logout_url = SIGNED_OUT_PATH
+    sign_out(sessions, token=token)
+    session.commit()
+    response.delete_cookie(
+        auth.cookie.name, path="/", secure=auth.cookie.secure, httponly=True, samesite="lax"
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return SignedOutResponse(logout_url=logout_url)
 
 
 CHECK_YOUR_EMAIL = CheckYourEmailResponse(
@@ -301,6 +477,7 @@ def resend_verification(
 ) -> CheckYourEmailResponse:
     """Send a new confirmation link to an account that has not confirmed its email. The answer
     is the same for every address; with email off it is `503 EMAIL_DISABLED` for every one."""
+    refuse_passwords_under_oidc(request)
     _require_email(request, SIGN_UP_BY_EMAIL_OFF)
     messages = accounts.resend_confirmation(
         SqlUserRepository(session),
@@ -608,9 +785,12 @@ def _committing(session: Session, change: Callable[[], None]) -> None:
 
 
 def _session_auth(request: Request) -> SessionAuth:
+    """The password and confirmation-link routes' sessions; refused under local development
+    authentication and while an identity provider signs people in."""
     auth = request.app.state.auth
     if not isinstance(auth, SessionAuth):
         raise SignInDisabledError
+    refuse_passwords_under_oidc(request)
     return auth
 
 

@@ -320,13 +320,19 @@
       "AppConfigResponse": {
         "description": "Public: it says which features are on, never a setting's value or a secret.",
         "properties": {
+          "auth_mode": {
+            "description": "How people sign in: `session` with the app's own email and password form, `oidc` by being sent to `GET /api/v1/auth/login` (ADR 0034), `local` not at all.",
+            "enum": ["local", "session", "oidc"],
+            "title": "Auth Mode",
+            "type": "string"
+          },
           "email_enabled": {
             "description": "False: nothing is emailed, so the app hides email choices and invitations are shared by link only.",
             "title": "Email Enabled",
             "type": "boolean"
           }
         },
-        "required": ["email_enabled"],
+        "required": ["auth_mode", "email_enabled"],
         "title": "AppConfigResponse",
         "type": "object"
       },
@@ -7523,6 +7529,18 @@
         "title": "SignUpRequest",
         "type": "object"
       },
+      "SignedOutResponse": {
+        "properties": {
+          "logout_url": {
+            "description": "Where the browser goes next: the identity provider's sign-out address, which returns to the web app's `/signed-out` page, or `/signed-out` itself when the provider cannot be reached.",
+            "title": "Logout Url",
+            "type": "string"
+          }
+        },
+        "required": ["logout_url"],
+        "title": "SignedOutResponse",
+        "type": "object"
+      },
       "SourceBlockResponse": {
         "properties": {
           "id": {
@@ -8791,6 +8809,385 @@
         "tags": ["agent"]
       }
     },
+    "/api/v1/auth/callback": {
+      "get": {
+        "description": "Where the identity provider sends the browser back. On success it starts a session, as a\npassword sign-in does, and opens the page the sign-in started from.\n\nOtherwise it opens the web app's `/sign-in-problem` page with `reason` set to the error code\n(`NOT_INVITED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LINKED_ELSEWHERE` or `SIGN_IN_FAILED`) and\n`next` set to that page.",
+        "operationId": "finish_provider_sign_in_api_v1_auth_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`)"
+          }
+        },
+        "summary": "Finish Provider Sign In",
+        "tags": ["identity"]
+      }
+    },
+    "/api/v1/auth/login": {
+      "get": {
+        "description": "Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0034).\n\nA browser navigation, not a fetch: the answer is a redirect, with the pending sign-in in a\nshort-lived signed cookie.",
+        "operationId": "log_in_at_provider_api_v1_auth_login_get",
+        "parameters": [
+          {
+            "description": "The web app page to open afterwards, a path on this site. Anything else is replaced by `/`.",
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The web app page to open afterwards, a path on this site. Anything else is replaced by `/`.",
+              "title": "Next"
+            }
+          },
+          {
+            "description": "`signup` opens the provider's sign-up screen, for an invitation.",
+            "in": "query",
+            "name": "screen",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "signup",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`signup` opens the provider's sign-up screen, for an invitation.",
+              "title": "Screen"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`)"
+          }
+        },
+        "summary": "Log In At Provider",
+        "tags": ["identity"]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "End the session here and return where the browser goes to sign out at the provider too.\n\nThe provider then sends the browser to the web app's `/signed-out` page. Succeeds without a\nsession as well. When the provider cannot be reached, our session still ends and\n`logout_url` is `/signed-out` itself.",
+        "operationId": "log_out_at_provider_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`)"
+          }
+        },
+        "summary": "Log Out At Provider",
+        "tags": ["identity"]
+      }
+    },
     "/api/v1/auth/resend-verification": {
       "post": {
         "description": "Send a new confirmation link to an account that has not confirmed its email. The answer\nis the same for every address; with email off it is `503 EMAIL_DISABLED` for every one.",
@@ -9014,7 +9411,7 @@
                 }
               }
             },
-            "description": "`SIGN_IN_DISABLED`: the server runs with local development authentication"
+            "description": "`SIGN_IN_DISABLED`: the server runs with local development authentication, or signs in through an identity provider (`AUTH_MODE=oidc`)"
           }
         },
         "summary": "Sign In With Password",

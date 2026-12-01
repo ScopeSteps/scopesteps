@@ -29,12 +29,13 @@ Do this once, after the `Dockerfile` and `render.yaml` are on `main`.
 4. **New → Blueprint**, pick the repository. Render reads `render.yaml` and asks for the secrets
    marked `sync: false`:
 
-   | Secret               | Where it comes from                                          |
-   | -------------------- | ------------------------------------------------------------ |
-   | `ANTHROPIC_API_KEY`  | Claude Console; set a monthly spending limit there too       |
-   | `JIRA_TOKEN_KEY`     | A new Fernet key (see `.env.example`); empty leaves Jira off |
-   | `OIDC_CLIENT_SECRET` | The Auth0 application                                        |
-   | `OIDC_STATE_SECRET`  | A new random value, for example `openssl rand -base64 32`    |
+   | Secret                        | Where it comes from                                                                |
+   | ----------------------------- | ---------------------------------------------------------------------------------- |
+   | `ANTHROPIC_API_KEY`           | Claude Console; set a monthly spending limit there too                             |
+   | `JIRA_TOKEN_KEY`              | A new Fernet key (see `.env.example`); empty leaves Jira off                       |
+   | `OIDC_CLIENT_SECRET`          | The Auth0 application                                                              |
+   | `OIDC_STATE_SECRET`           | A new random value, for example `openssl rand -base64 32`                          |
+   | `OIDC_SIGN_UP_ALLOWED_EMAILS` | The first people's emails, comma-separated; they may sign up without an invitation |
 
 5. Check that **Settings → Auto-Deploy** says "After CI Checks Pass" (`autoDeployTrigger` in the
    Blueprint sets it).

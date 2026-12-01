@@ -99,6 +99,14 @@ class CheckYourEmailResponse(BaseModel):
     message: str
 
 
+class SignedOutResponse(BaseModel):
+    logout_url: str = Field(
+        description="Where the browser goes next: the identity provider's sign-out address, "
+        "which returns to the web app's `/signed-out` page, or `/signed-out` itself when the "
+        "provider cannot be reached."
+    )
+
+
 class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=1, max_length=200)
 

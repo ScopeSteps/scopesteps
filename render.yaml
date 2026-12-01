@@ -58,6 +58,9 @@ services:
         sync: false
       - key: OIDC_STATE_SECRET
         sync: false
+      # The first people, who may sign up without an invitation. Personal data: set in Render.
+      - key: OIDC_SIGN_UP_ALLOWED_EMAILS
+        sync: false
 
 databases:
   - name: scopesteps-db

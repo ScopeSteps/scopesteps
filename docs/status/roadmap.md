@@ -82,6 +82,11 @@ Should have:
       (SSPOC-166), test site and automatic deploys (SSPOC-167), real emails (SSPOC-168), and
       invite-only sign-up, privacy terms and a spending cap (SSPOC-169: BE SSPOC-170, FE
       SSPOC-171)
+  - [x] Invite-only sign-in through Auth0 with OpenID Connect beside password sign-in
+        (`AUTH_MODE=oidc`, [ADR 0034](../adr/0034-sign-in-through-auth0-with-openid-connect.md)):
+        login, callback and logout in the API, the web app's redirect, `/signed-out` and the
+        sign-in problem page
+  - [ ] Remove password sign-in, sign-up and confirmation once Auth0 is in use
   - [ ] Email off but ready: `EMAIL_ENABLED` (off by default), nothing queued while off,
         `GET /api/v1/config`, email choices hidden in the web app (branch `feat/email-flag`,
         in review). Real emails then need only the setting and the SMTP service.

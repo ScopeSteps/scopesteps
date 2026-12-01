@@ -22,7 +22,7 @@ def test_config_tells_anyone_whether_email_is_on(
     response = client.get("/api/v1/config")
 
     assert response.status_code == 200, "no session needed"
-    assert response.json() == {"email_enabled": email_enabled}
+    assert response.json() == {"auth_mode": "session", "email_enabled": email_enabled}
 
 
 def test_email_is_off_unless_a_setting_turns_it_on(monkeypatch: pytest.MonkeyPatch) -> None:

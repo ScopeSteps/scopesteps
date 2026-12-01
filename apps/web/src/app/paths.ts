@@ -81,6 +81,15 @@ export const SIGN_IN_ROUTE = '/sign-in';
 export const SIGN_UP_ROUTE = '/sign-up';
 export const VERIFY_EMAIL_ROUTE = '/verify-email/:token';
 export const INVITE_ROUTE = '/invite/:token';
+// Where the identity provider returns people after signing out, and where a sign-in through it
+// ends when it cannot complete. The API names both (ADR 0034).
+export const SIGNED_OUT_ROUTE = '/signed-out';
+export const SIGN_IN_PROBLEM_ROUTE = '/sign-in-problem';
+const NOT_A_RETURN_PATH = [SIGN_IN_ROUTE, SIGN_UP_ROUTE, SIGNED_OUT_ROUTE, SIGN_IN_PROBLEM_ROUTE];
+
+export function invitePath(token: string): string {
+  return `/invite/${token}`;
+}
 
 const RETURN_PARAM = 'next';
 // Only for parsing: a return path must resolve to this origin to be followed.
@@ -100,7 +109,7 @@ export function returnPathParam(search: URLSearchParams): string {
 
 /**
  * A path in this app, or `/` for anything else, so a crafted sign-in link cannot send the user
- * to another site (`//evil.example`, `https://…`) or back to sign-in.
+ * to another site (`//evil.example`, `https://…`) or back to a sign-in or sign-out page.
  */
 export function safeReturnPath(raw: string | null): string {
   if (raw?.startsWith('/') !== true) {
@@ -112,7 +121,7 @@ export function safeReturnPath(raw: string | null): string {
   } catch {
     return '/';
   }
-  if (url.origin !== PARSE_ORIGIN || [SIGN_IN_ROUTE, SIGN_UP_ROUTE].includes(url.pathname)) {
+  if (url.origin !== PARSE_ORIGIN || NOT_A_RETURN_PATH.includes(url.pathname)) {
     return '/';
   }
   return `${url.pathname}${url.search}${url.hash}`;

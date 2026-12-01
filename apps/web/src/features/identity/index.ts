@@ -5,6 +5,8 @@ export { useReviewerName } from './useReviewerName';
 export { useMemberName, useProjectMembers } from './useMemberName';
 export { SignInForm } from './SignInForm';
 export { useSignOut } from './useSignOut';
+export { providerLoginUrl } from './providerLoginUrl';
+export { useLogOut } from './useLogOut';
 export { ProfileSettings } from './ProfileSettings';
 export { useUpdateProfile } from './useUpdateProfile';
 export { CheckYourEmail, SignUpForm } from './SignUpForm';

@@ -133,3 +133,13 @@ The decision is unchanged; the step it planned has happened.
   email ([ADR 0019](0019-accounts-invitations-and-project-roles.md)). Sessions, cookies, password
   rules and the sign-in answer stay as decided here, except that a confirmed password on an
   unconfirmed account gets `403 EMAIL_NOT_VERIFIED`.
+
+## Notes added 2026-11-30 (sign-in through Auth0)
+
+The decision is unchanged for `AUTH_MODE=session` and `local`. A third mode, `oidc`, signs people
+in through Auth0 with OpenID Connect and then starts the same server-side session and cookie
+([ADR 0034](0034-sign-in-through-auth0-with-openid-connect.md)). It answers several items under
+"Out of scope" for hosted use: guess limits, password reset and single sign-on move to the
+provider. Under `oidc` the password routes answer `503 SIGN_IN_DISABLED`; three more `/api/v1`
+routes are reachable without an actor (`GET /auth/login`, `GET /auth/callback`,
+`POST /auth/logout`), as is `GET /config`. Password sign-in stays until a later change removes it.

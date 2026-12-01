@@ -36,6 +36,7 @@ from scopesteps.api.errors import ERROR_RESPONSES, register_error_handlers
 from scopesteps.api.member_activity import resolve_member_activity
 from scopesteps.api.modules import load_router
 from scopesteps.api.notification_job import NotificationJob
+from scopesteps.api.oidc import oidc_sign_in_for
 from scopesteps.api.project_dashboard import resolve_dashboard_reader
 from scopesteps.api.project_work import resolve_project_work_reader
 from scopesteps.api.publish_job import PublishJob
@@ -137,6 +138,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
     app.state.auth = authentication(settings)
+    app.state.oidc = oidc_sign_in_for(settings)
+    app.state.auth_mode = settings.auth_mode
     app.state.links = Links(base_url=settings.app_base_url.rstrip("/"))
     app.state.email_enabled = settings.email_enabled
     app.state.email_sender = email_sender(settings)

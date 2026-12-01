@@ -1,21 +1,23 @@
 # scopesteps-identity
 
-Users, sign-up, password sign-in, server-side sessions, memberships, roles, invitations and
-project access checks. The decisions are in
-[ADR 0007](../../docs/adr/0007-password-sign-in-and-server-side-sessions.md) (sign-in and
-sessions) and [ADR 0019](../../docs/adr/0019-accounts-invitations-and-project-roles.md) (sign-up,
+Users, sign-in through an OpenID Connect provider or with a password, sign-up, server-side
+sessions, memberships, roles, invitations and project access checks. The decisions are in
+[ADR 0007](../../docs/adr/0007-password-sign-in-and-server-side-sessions.md) (password sign-in and
+sessions), [ADR 0034](../../docs/adr/0034-sign-in-through-auth0-with-openid-connect.md) (sign-in
+through Auth0), [ADR 0019](../../docs/adr/0019-accounts-invitations-and-project-roles.md) (sign-up,
 invitations and member roles), and [ADR 0024](../../docs/adr/0024-one-ordered-role-per-project-member.md) (one ordered role per member, checked as permissions).
 
 ## Who the actor is
 
 `AUTH_MODE` selects how `get_current_actor` resolves the user a request acts for:
 
-| Mode      | Actor                                            | Use                                       |
-| --------- | ------------------------------------------------ | ----------------------------------------- |
-| `session` | The user of the session in the request's cookie  | The default; interactive use              |
-| `local`   | The seeded Local Reviewer, loopback clients only | Opt-in, for tests and scripted local work |
+| Mode      | Actor                                                                | Use                                       |
+| --------- | -------------------------------------------------------------------- | ----------------------------------------- |
+| `session` | The user of the session in the request's cookie, started by password | The default; interactive use              |
+| `oidc`    | The same, with the session started by the identity provider (Auth0)  | Hosted use (ADR 0034)                     |
+| `local`   | The seeded Local Reviewer, loopback clients only                     | Opt-in, for tests and scripted local work |
 
-Project access (`ProjectAccess.require_member`, `require`) is the same in both modes: it
+Project access (`ProjectAccess.require_member`, `require`) is the same in every mode: it
 reads the actor's membership.
 
 ## Endpoints
@@ -24,6 +26,9 @@ reads the actor's membership.
 | ---------------------------------------------------- | --------------- | ------------------------------------------------------------- |
 | `POST /api/v1/auth/sign-in`                          | No              | Checks `{email, password}`, starts a session, sets the cookie |
 | `POST /api/v1/auth/sign-out`                         | No              | Ends the presented session and clears the cookie; always 204  |
+| `GET /api/v1/auth/login?next=&screen=`               | No              | `oidc`: redirects to the provider to sign in (below)          |
+| `GET /api/v1/auth/callback`                          | No              | `oidc`: the provider's return; starts a session, redirects    |
+| `POST /api/v1/auth/logout`                           | No              | `oidc`: ends the session, returns the provider's `logout_url` |
 | `GET /api/v1/me`                                     | Yes             | The current user, their role and permissions in each project  |
 | `PATCH /api/v1/me`                                   | Yes             | Updates the current user's profile; email and roles stay      |
 | `GET /api/v1/projects/{id}/members`                  | Yes             | Members by name: job title, role, `joined_at` and `waiting`   |
@@ -58,6 +63,40 @@ reads the actor's membership.
 - The session token exists only in the cookie; `identity_sessions` stores its SHA-256.
   `identity_users.password_hash` holds an Argon2id hash, or null for an account that cannot
   sign in.
+
+## Sign-in through the identity provider
+
+Under `AUTH_MODE=oidc` (ADR 0034) the server runs the OpenID Connect flow and the browser never
+holds the provider's tokens. `application/sign_in.py` has the rules and the `IdentityProvider`
+port; `infrastructure/oidc.py` is the Authlib adapter over the provider's discovery document;
+`infrastructure/login_state.py` signs the pending sign-in cookie; `http/oidc.py` wires them.
+
+- `GET /auth/login` redirects (`303`) to the provider with PKCE, a `state` and a `nonce`, kept with
+  `next` in a signed HttpOnly cookie for 15 minutes (`scopesteps_sign_in`, `__Host-` outside
+  local). `next` must be a path in the web app, else `/`. `screen=signup` asks Auth0 for its
+  sign-up screen, which the invitation page uses.
+- `GET /auth/callback` checks the state, exchanges the code and checks the ID token (signature,
+  `iss`, `aud`, `exp`, `nonce`). It finds the user by `(idp_issuer, idp_subject)`; otherwise a
+  verified email links the account with that email, or creates one while the email has an open
+  invitation. Linking clears the account's password, and an unconfirmed account also takes the
+  provider's name, so nobody who pre-registered the address keeps a way in. It then starts the same session and cookie as a password sign-in and redirects to
+  `next`. A refusal redirects to `/sign-in-problem?reason=<code>&next=<page>` with
+  `NOT_INVITED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LINKED_ELSEWHERE` or `SIGN_IN_FAILED`, and starts
+  no session.
+- `POST /auth/logout` ends the session and returns `{"logout_url": ...}`: the provider's
+  `end_session_endpoint` with `id_token_hint`, `post_logout_redirect_uri`
+  (`<APP_BASE_URL>/signed-out`) and `state`. The ID token is stored in
+  `identity_sessions.idp_id_token` only for that hint and never reaches the browser. If the
+  provider cannot be reached, the session still ends and `logout_url` is `/signed-out`.
+- In other modes these three answer `503 SIGN_IN_DISABLED`. Under `oidc`, password sign-in,
+  sign-up, confirmation links and invited sign-up answer `503 SIGN_IN_DISABLED` instead.
+- `GET /api/v1/config` (in `apps/api`) gives the web app `auth_mode`.
+
+The settings are `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL` and
+`OIDC_STATE_SECRET` in `.env.example`, plus `OIDC_SIGN_UP_ALLOWED_EMAILS`: the first people of
+an empty server, who may sign up without an invitation. Tests use a fake provider behind the port
+(`apps/api/tests/test_oidc_sign_in.py`) and a simulated provider for the adapter
+(`tests/test_oidc_provider.py`); none calls a real tenant.
 
 ## Sign-up, invitations and members
 
@@ -124,8 +163,8 @@ The web app's sign-in screen and sign-out use the two endpoints above; see
 - **Profile changes are not audited**, for the same reason as sign-in: a profile belongs to no
   project. SSPOC-49 asks for the event once the audit module exists; it waits on the same
   decision.
-- Password reset and change, single sign-on, CAPTCHA, and the workspace and integration admin
-  roles (ADR 0019).
+- Password reset and change, CAPTCHA, and the workspace and integration admin roles
+  (ADR 0019). Under `AUTH_MODE=oidc` the provider handles password reset and single sign-on.
 
 ## Public interface
 
@@ -168,4 +207,5 @@ one role per project, and each role includes the ones below it. Modules never ch
 
 Tables are prefixed `identity_` (ADR 0003): `identity_users`, `identity_memberships`,
 `identity_sessions`, `identity_member_revisions`, `identity_email_tokens`,
-`identity_invitations` and `identity_attempts`.
+`identity_invitations` and `identity_attempts`. `identity_users.idp_issuer` and `idp_subject`
+(unique together, null until linked) say who a user is at the provider.

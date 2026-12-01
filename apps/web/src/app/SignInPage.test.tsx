@@ -23,6 +23,13 @@ function submitButton() {
   return screen.getByRole('button', { name: /^Sign(ing)? in/ });
 }
 
+/** The sign-in page once the API has said people sign in with its form. */
+async function openSignIn(path: string) {
+  const router = renderApp(path);
+  await screen.findByRole('textbox', { name: 'Email' });
+  return router;
+}
+
 async function signIn(email: string, password: string) {
   await userEvent.type(emailField(), email);
   await userEvent.type(passwordField(), password);
@@ -37,7 +44,7 @@ beforeEach(() => {
 describe('SignInPage', () => {
   it('labels its fields for password managers and puts focus in the email field', async () => {
     mockSession();
-    renderApp('/sign-in');
+    await openSignIn('/sign-in');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(emailField()).toHaveFocus();
@@ -52,7 +59,7 @@ describe('SignInPage', () => {
 
   it('signs in from the keyboard alone and opens the app', async () => {
     const session = mockSession();
-    const router = renderApp('/sign-in');
+    const router = await openSignIn('/sign-in');
     await screen.findByRole('heading', { name: 'Sign in' });
 
     await userEvent.keyboard('Editor@Scopesteps.local ');
@@ -72,7 +79,7 @@ describe('SignInPage', () => {
 
   it('checks the format only and sends nothing until both fields make sense', async () => {
     const session = mockSession();
-    renderApp('/sign-in');
+    await openSignIn('/sign-in');
     await screen.findByRole('heading', { name: 'Sign in' });
 
     await userEvent.type(emailField(), 'not-an-email');
@@ -99,7 +106,7 @@ describe('SignInPage', () => {
     ['an unknown email', 'nobody@scopesteps.local'],
   ])('says the same for %s, clears the password and stays on sign-in', async (_case, email) => {
     mockSession();
-    const router = renderApp('/sign-in');
+    const router = await openSignIn('/sign-in');
     await screen.findByRole('heading', { name: 'Sign in' });
 
     await signIn(email, 'a wrong passphrase');
@@ -122,7 +129,7 @@ describe('SignInPage', () => {
         }),
       ),
     );
-    renderApp('/sign-in');
+    await openSignIn('/sign-in');
     await screen.findByRole('heading', { name: 'Sign in' });
 
     await signIn('editor@scopesteps.local', PASSPHRASE);
@@ -142,7 +149,7 @@ describe('SignInPage', () => {
         return HttpResponse.json(REVIEWER);
       }),
     );
-    renderApp('/sign-in');
+    await openSignIn('/sign-in');
     await screen.findByRole('heading', { name: 'Sign in' });
 
     await signIn('editor@scopesteps.local', PASSPHRASE);
@@ -157,7 +164,7 @@ describe('SignInPage', () => {
 
   it('shows and hides the password on request', async () => {
     mockSession();
-    renderApp('/sign-in');
+    await openSignIn('/sign-in');
     await screen.findByRole('heading', { name: 'Sign in' });
     await userEvent.type(passwordField(), PASSPHRASE);
 
@@ -176,7 +183,7 @@ describe('SignInPage', () => {
 
   it('never writes the password or the session to browser storage', async () => {
     mockSession();
-    renderApp('/sign-in');
+    await openSignIn('/sign-in');
     await screen.findByRole('heading', { name: 'Sign in' });
 
     await signIn('editor@scopesteps.local', PASSPHRASE);
@@ -198,7 +205,7 @@ describe('SignInPage', () => {
 
   it('ignores a return address that leads off the app', async () => {
     mockSession();
-    const router = renderApp(`/sign-in?next=${encodeURIComponent('//evil.example/steal')}`);
+    const router = await openSignIn(`/sign-in?next=${encodeURIComponent('//evil.example/steal')}`);
     await screen.findByRole('heading', { name: 'Sign in' });
 
     await signIn('editor@scopesteps.local', PASSPHRASE);

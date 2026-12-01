@@ -38,6 +38,9 @@ PUBLIC_ROUTES = {
     ("post", "/api/v1/auth/resend-verification"),
     ("get", "/api/v1/invitations/{token}"),
     ("post", "/api/v1/invitations/{token}/sign-up"),
+    ("get", "/api/v1/auth/login"),
+    ("get", "/api/v1/auth/callback"),
+    ("post", "/api/v1/auth/logout"),
     ("get", "/api/v1/config"),
 }
 COOKIE = "scopesteps_session"

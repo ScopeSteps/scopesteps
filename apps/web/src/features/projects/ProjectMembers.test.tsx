@@ -198,7 +198,7 @@ describe('The members panel for an approver', () => {
     server.use(
       http.get(`${API}/config`, () => {
         answered = true;
-        return HttpResponse.json({ email_enabled: false });
+        return HttpResponse.json({ auth_mode: 'session', email_enabled: false });
       }),
     );
     const sent = record(() =>
