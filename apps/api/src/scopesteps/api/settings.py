@@ -148,6 +148,10 @@ class Settings(BaseSettings):
     # login to callback. At least 32 characters, e.g. from `secrets.token_urlsafe(32)`. Changing
     # it only fails the sign-ins under way.
     oidc_state_secret: SecretStr | None = None
+    # Emails, comma-separated, that may sign up without an invitation: the first people of an
+    # empty server, who have nobody to invite them. They start with no projects. Everyone else
+    # still needs an invitation. Keep it short.
+    oidc_sign_up_allowed_emails: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_oidc_settings(self) -> Self:
@@ -201,7 +205,9 @@ class Settings(BaseSettings):
     def listen_port(self) -> int:
         return self.api_port if self.port is None else self.port
 
-    @field_validator("cors_allowed_origins", "enabled_modules", mode="before")
+    @field_validator(
+        "cors_allowed_origins", "enabled_modules", "oidc_sign_up_allowed_emails", mode="before"
+    )
     @classmethod
     def split_comma_separated(cls, value: object) -> object:
         if isinstance(value, str):

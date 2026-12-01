@@ -24,6 +24,8 @@ class OidcSignIn:
     provider: IdentityProvider
     signer: LoginStateSigner
     secure: bool
+    # Normalised emails that may sign up without an invitation (`OIDC_SIGN_UP_ALLOWED_EMAILS`).
+    sign_up_allowed: frozenset[str] = frozenset()
 
     @property
     def state_cookie(self) -> str:

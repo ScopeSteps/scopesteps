@@ -201,6 +201,7 @@ class IdentifyCase:
     invited: set[str]
     identity: ProviderIdentity
     expected: type[DomainError] | str
+    sign_up_allowed: frozenset[str] = frozenset()
 
 
 IDENTIFY_CASES = {
@@ -253,6 +254,30 @@ IDENTIFY_CASES = {
         identity=_identity(EDITOR.email, verified=False, subject="auth0|someone"),
         expected=ProviderEmailNotVerifiedError,
     ),
+    "an allowed email gets an account without an invitation": IdentifyCase(
+        users=(),
+        linked={},
+        invited=set(),
+        identity=_identity(NEWCOMER_EMAIL.upper()),
+        expected=NEWCOMER_EMAIL,
+        sign_up_allowed=frozenset({NEWCOMER_EMAIL}),
+    ),
+    "an allowed email that is not verified is refused": IdentifyCase(
+        users=(),
+        linked={},
+        invited=set(),
+        identity=_identity(verified=False),
+        expected=ProviderEmailNotVerifiedError,
+        sign_up_allowed=frozenset({NEWCOMER_EMAIL}),
+    ),
+    "an email not on the allow list still needs an invitation": IdentifyCase(
+        users=(),
+        linked={},
+        invited=set(),
+        identity=_identity(),
+        expected=NotInvitedError,
+        sign_up_allowed=frozenset({"someone.else@example.test"}),
+    ),
     "an account linked to another subject is not taken over": IdentifyCase(
         users=(EDITOR,),
         linked={EDITOR.id: ProviderSubject(ISSUER, "auth0|editor")},
@@ -270,7 +295,9 @@ def test_identify_finds_links_creates_or_refuses(case: IdentifyCase) -> None:
     invitations = InMemoryInvitations(set(case.invited))
 
     if isinstance(case.expected, str):
-        actor = identify(accounts, invitations, case.identity, NOW)
+        actor = identify(
+            accounts, invitations, case.identity, NOW, sign_up_allowed=case.sign_up_allowed
+        )
 
         user = accounts.users[actor.user_id]
         assert user.email == case.expected
@@ -279,7 +306,9 @@ def test_identify_finds_links_creates_or_refuses(case: IdentifyCase) -> None:
     else:
         users_before = dict(accounts.users)
         with pytest.raises(case.expected):
-            identify(accounts, invitations, case.identity, NOW)
+            identify(
+                accounts, invitations, case.identity, NOW, sign_up_allowed=case.sign_up_allowed
+            )
         assert accounts.users == users_before
         assert accounts.subjects == case.linked
 

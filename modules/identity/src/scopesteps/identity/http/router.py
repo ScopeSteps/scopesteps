@@ -330,6 +330,7 @@ def finish_provider_sign_in(
             Callback(state=state, code=code, error=error),
             presented_token=request.cookies.get(auth.cookie.name),
             now=utc_now(),
+            sign_up_allowed=oidc.sign_up_allowed,
         )
         session.commit()
     except CALLBACK_REFUSALS as refusal:

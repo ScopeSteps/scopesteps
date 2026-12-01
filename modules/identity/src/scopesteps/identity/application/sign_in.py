@@ -203,6 +203,7 @@ def finish_sign_in(
     *,
     presented_token: str | None,
     now: datetime,
+    sign_up_allowed: frozenset[str] = frozenset(),
 ) -> FinishedSignIn:
     """Check the callback against the pending sign-in, identify the person and start a session.
 
@@ -220,7 +221,7 @@ def finish_sign_in(
     verified = provider.finish(
         code=callback.code, code_verifier=pending.code_verifier, nonce=pending.nonce
     )
-    actor = identify(accounts, invitations, verified.identity, now)
+    actor = identify(accounts, invitations, verified.identity, now, sign_up_allowed=sign_up_allowed)
     signed_in = start_session(sessions, policy, actor, presented_token=presented_token, now=now)
     sessions.attach_id_token(signed_in.session.id, verified.id_token)
     return FinishedSignIn(signed_in=signed_in, return_to=pending.return_to)
@@ -231,13 +232,16 @@ def identify(
     invitations: OpenInvitations,
     identity: ProviderIdentity,
     now: datetime,
+    *,
+    sign_up_allowed: frozenset[str] = frozenset(),
 ) -> Actor:
     """The account the provider's person signs in as.
 
     A linked account is found by issuer and subject. Otherwise the provider must have verified
     the email: it links the account with that email, if that account is not linked to someone
-    else, or creates one when the email has an invitation that still works. Anyone else is
-    refused, so sign-ups at the provider alone never reach the app.
+    else, or creates one when the email has an invitation that still works or is in
+    `sign_up_allowed` (normalised emails; the first people of an empty server, who have nobody to
+    invite them). Anyone else is refused, so sign-ups at the provider alone never reach the app.
 
     A linked account loses its password. One whose email nobody had confirmed also takes the
     provider's name: whoever signed up with that address may not own it, and must not keep a
@@ -259,7 +263,7 @@ def identify(
         accounts.link_provider_subject(existing.id, identity.subject)
         accounts.mark_verified(existing.id, now)
         return Actor(user_id=existing.id, display_name=display_name or existing.display_name)
-    if not invitations.exists_for_email(email, now):
+    if email not in sign_up_allowed and not invitations.exists_for_email(email, now):
         raise NotInvitedError
     user = User(
         id=UserId(new_id()),

@@ -1,6 +1,7 @@
 """Builds sign-in through the OpenID Connect provider from the settings (ADR 0034)."""
 
 from scopesteps.api.settings import Settings
+from scopesteps.identity.domain.user import normalise_email
 from scopesteps.identity.http.oidc import SIGNED_OUT_PATH, OidcSignIn
 from scopesteps.identity.infrastructure.login_state import LoginStateSigner
 from scopesteps.identity.infrastructure.oidc import AuthlibOidcProvider, OidcClientConfig
@@ -30,4 +31,7 @@ def oidc_sign_in_for(settings: Settings) -> OidcSignIn | None:
         provider=provider,
         signer=LoginStateSigner(settings.oidc_state_secret.get_secret_value()),
         secure=not settings.is_local_environment,
+        sign_up_allowed=frozenset(
+            normalise_email(email) for email in settings.oidc_sign_up_allowed_emails
+        ),
     )

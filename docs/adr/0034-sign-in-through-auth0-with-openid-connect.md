@@ -64,6 +64,10 @@ JWT checks on every request. Posting our own password form to the provider is no
   account to login with `screen_hint=signup`, and back to the invitation, which they then accept
   as today. Auth0 lets people sign in before they confirm their email, so the backend checks
   `email_verified` itself.
+- **The first people.** An empty server has nobody to invite anyone, so the emails in
+  `OIDC_SIGN_UP_ALLOWED_EMAILS` may also sign up without an invitation (still with a verified
+  email). They start with no projects and create their own, becoming its Approver; everyone else
+  comes by invitation. The list is personal data, so it is set in the host, never committed.
 - A refused callback redirects to the web app's `/sign-in-problem?reason=<code>&next=<page>`,
   with one of `NOT_INVITED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LINKED_ELSEWHERE` and
   `SIGN_IN_FAILED`. The last covers a stale or forged callback, a refusal by the provider and a

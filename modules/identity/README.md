@@ -93,7 +93,8 @@ port; `infrastructure/oidc.py` is the Authlib adapter over the provider's discov
 - `GET /api/v1/config` (in `apps/api`) gives the web app `auth_mode`.
 
 The settings are `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL` and
-`OIDC_STATE_SECRET` in `.env.example`. Tests use a fake provider behind the port
+`OIDC_STATE_SECRET` in `.env.example`, plus `OIDC_SIGN_UP_ALLOWED_EMAILS`: the first people of
+an empty server, who may sign up without an invitation. Tests use a fake provider behind the port
 (`apps/api/tests/test_oidc_sign_in.py`) and a simulated provider for the adapter
 (`tests/test_oidc_provider.py`); none calls a real tenant.
 
