@@ -51,13 +51,14 @@ def test_a_host_assigned_port_keeps_the_configured_host(monkeypatch: pytest.Monk
 
 
 def test_hosting_settings_change_nothing_while_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("PORT", "FORWARDED_ALLOW_IPS", "WEB_DIST_DIR"):
+    for name in ("PORT", "FORWARDED_ALLOW_IPS", "CLIENT_IP_HEADER", "WEB_DIST_DIR"):
         monkeypatch.delenv(name, raising=False)
 
     settings = Settings()
 
-    assert (settings.port, settings.forwarded_allow_ips, settings.web_dist_dir) == (
-        None,
-        "127.0.0.1",
-        None,
-    )
+    assert (
+        settings.port,
+        settings.forwarded_allow_ips,
+        settings.client_ip_header,
+        settings.web_dist_dir,
+    ) == (None, "127.0.0.1", None, None)

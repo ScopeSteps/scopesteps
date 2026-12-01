@@ -32,8 +32,9 @@ also:
 - adds security headers to every response (`security_headers.py`): a Content Security Policy
   that allows only the app's own origin, no framing, `nosniff`, a referrer policy, and HSTS
   outside `local` and `test`;
-- listens on `PORT` when the host sets it, and believes `X-Forwarded-For` only from
-  `FORWARDED_ALLOW_IPS`;
+- listens on `PORT` when the host sets it, and takes the client's address and scheme from the
+  proxy's headers only when the peer is in `FORWARDED_ALLOW_IPS` (`CLIENT_IP_HEADER` first, on
+  Render `True-Client-IP`; then `X-Forwarded-For`);
 - accepts `postgres://` and `postgresql://` database URLs, using the psycopg driver.
 
 The container image is the root `Dockerfile`; see the [deploy runbook](../../docs/runbooks/deploy-render.md).

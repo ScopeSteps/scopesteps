@@ -43,8 +43,9 @@ Options compared on 2026-11-28 (vendor pages; check prices again before paying):
   reach it. Locally nothing changes: `WEB_DIST_DIR` is unset and Vite proxies as before.
 - **The container fits the host.** It listens on `0.0.0.0` and on `PORT` when the host sets it.
   It accepts `postgres://` and `postgresql://` URLs and uses the psycopg driver for them.
-  Uvicorn believes `X-Forwarded-For` only from `FORWARDED_ALLOW_IPS`, so per-IP sign-in limits
-  count the client, not Render's proxy.
+  The client's address and scheme come from the proxy's headers only when the peer is in
+  `FORWARDED_ALLOW_IPS`, so per-IP sign-in limits count the client, not Render's proxy (see the
+  note of 2026-12-01).
 - **Every response carries security headers:** a Content Security Policy allowing only the
   app's own origin (`/docs` gets a looser one for Swagger UI's CDN), `frame-ancestors 'none'` and
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a `Referrer-Policy`, and HSTS
@@ -73,3 +74,19 @@ Options compared on 2026-11-28 (vendor pages; check prices again before paying):
   [deploy runbook](../runbooks/deploy-render.md).
 - Later, on paid plans: migrations in the pre-deploy command, the background loops in their own
   worker service, and a deploy hook behind a GitHub Environment with required reviewers.
+
+## Note (2026-12-01): client address behind Render
+
+The first deploy logged every user as `127.0.0.1`: Render's proxy reaches the app from there, and
+`FORWARDED_ALLOW_IPS` trusted only private ranges. Trusting `127.0.0.1` alone would not be enough.
+A demo service on Render ([header-test](https://github.com/johnbeynon/header-test)) shows that
+`X-Forwarded-For` keeps whatever the client sent and then appends the client, a Cloudflare edge
+address and a Render address, so reading it from the right past our proxies gives Cloudflare's
+address. The same demo shows the edge overwrites `True-Client-IP` with the real client address.
+
+So the app reads the client itself (`ForwardedClientMiddleware`), and uvicorn's proxy handling
+is off: when the peer is in `FORWARDED_ALLOW_IPS` (`127.0.0.1` on Render), the address comes from
+`CLIENT_IP_HEADER` (`True-Client-IP`) and the scheme from `X-Forwarded-Proto`; from any other peer
+nothing is believed. Without `CLIENT_IP_HEADER`, `X-Forwarded-For` is read from the right past the
+trusted proxies, as before. This rests on observed behaviour, not on a Render document, so the
+runbook's log check stays after every change to the hosting.

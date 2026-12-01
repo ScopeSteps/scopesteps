@@ -183,10 +183,15 @@ class Settings(BaseSettings):
     # nothing locally while they are unset.
     # The port the host assigns. Set, it replaces API_PORT.
     port: int | None = Field(default=None, ge=1, le=65535)
-    # Addresses or CIDR ranges whose X-Forwarded-For and X-Forwarded-Proto headers uvicorn
-    # believes, so per-IP rate limits see the client and not the proxy. Never `*` behind a proxy
-    # that appends to a header the client sent: the client could then choose its own address.
+    # Addresses or CIDR ranges of the proxies whose headers say who the client is and which scheme
+    # it used, so per-IP rate limits and the access log see the client and not the proxy. Never
+    # `*` behind a proxy that appends to a header the client sent: the client could then choose
+    # its own address.
     forwarded_allow_ips: str = "127.0.0.1"
+    # The header a trusted proxy sets to the client's address, read before X-Forwarded-For. On
+    # Render, `True-Client-IP`: its edge overwrites it, while X-Forwarded-For keeps what the client
+    # sent and ends with the edge's own address (ADR 0033).
+    client_ip_header: str | None = None
     # The built web app (`apps/web/dist`) to serve from the API's own origin. Unset, the API
     # serves only itself and the Vite dev server proxies to it.
     web_dist_dir: Path | None = None
