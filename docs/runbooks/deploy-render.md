@@ -52,9 +52,10 @@ Do this once, after the `Dockerfile` and `render.yaml` are on `main`.
 2. Open the address and sign in with a synthetic account.
 3. After the first deploy only: open the service's **Logs** and find your own request in the
    access log. The address at the start of the line must be your public IP. If it is an internal
-   `10.x` address or a shared one for everybody, `FORWARDED_ALLOW_IPS` does not match Render's
-   proxy: per-IP sign-in limits would then count everybody as one client. Fix it before inviting
-   anyone.
+   `10.x` address, `127.0.0.1`, or a Cloudflare address (`172.64.x` to `172.71.x`, `104.x`),
+   Render's headers no longer match `FORWARDED_ALLOW_IPS` and `CLIENT_IP_HEADER`: per-IP limits
+   would then count everybody as one client. Compare with what a "what is my IP" site shows, and
+   fix it before inviting anyone.
 
 ## Before day 30: upgrade Postgres
 

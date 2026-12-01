@@ -10,8 +10,9 @@ def main() -> None:
         factory=True,
         host=settings.api_host,
         port=settings.listen_port,
-        proxy_headers=True,
-        forwarded_allow_ips=settings.forwarded_allow_ips,
+        # The app reads the proxy's headers itself (ForwardedClientMiddleware), so uvicorn must not
+        # rewrite the client first.
+        proxy_headers=False,
         reload=settings.app_env == "local",
     )
 

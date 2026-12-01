@@ -33,6 +33,7 @@ from scopesteps.api import config, health
 from scopesteps.api.after_approval import resolve_after_approval
 from scopesteps.api.cross_site import CrossSiteRequestGuard
 from scopesteps.api.errors import ERROR_RESPONSES, register_error_handlers
+from scopesteps.api.forwarded import ForwardedClientMiddleware
 from scopesteps.api.member_activity import resolve_member_activity
 from scopesteps.api.modules import load_router
 from scopesteps.api.notification_job import NotificationJob
@@ -206,6 +207,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
         SecurityHeadersMiddleware, strict_transport=not settings.is_local_environment
+    )
+    # Added last so it runs first: everything after it sees the client, not the proxy.
+    app.add_middleware(
+        ForwardedClientMiddleware,
+        trusted_proxies=settings.forwarded_allow_ips,
+        client_ip_header=settings.client_ip_header,
     )
     register_error_handlers(app)
 
