@@ -22,3 +22,18 @@ request guard (`cross_site.py`, ADR 0007), the Alembic migrations (`migrations/`
 `alembic.ini`) and the local seed (`just seed`).
 
 - OpenAPI docs at `/docs` outside production.
+
+Hosted ([ADR 0033](../../docs/adr/0033-hosting-on-render-in-one-container.md)), the same process
+also:
+
+- serves the built web app from its own origin when `WEB_DIST_DIR` is set (`web_app.py`): a file
+  from the build, or `index.html` for the browser's routes. Paths under `/api`, `/health`,
+  `/docs` and `/openapi.json` never reach it;
+- adds security headers to every response (`security_headers.py`): a Content Security Policy
+  that allows only the app's own origin, no framing, `nosniff`, a referrer policy, and HSTS
+  outside `local` and `test`;
+- listens on `PORT` when the host sets it, and believes `X-Forwarded-For` only from
+  `FORWARDED_ALLOW_IPS`;
+- accepts `postgres://` and `postgresql://` database URLs, using the psycopg driver.
+
+The container image is the root `Dockerfile`; see the [deploy runbook](../../docs/runbooks/deploy-render.md).

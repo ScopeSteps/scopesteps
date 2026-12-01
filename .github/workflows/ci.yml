@@ -211,6 +211,34 @@ jobs:
           docker run --rm --entrypoint amtool -v "$PWD/ops/monitoring:/etc/scopesteps:ro"
           prom/alertmanager:v0.34.1 check-config /etc/scopesteps/alertmanager.yaml
 
+  # The image Render deploys (ADR 0033): a Dockerfile that no longer builds fails the PR.
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build --tag scopesteps:ci .
+      # Starts the image as Render does (migrate, then serve) on a throwaway SQLite database. The
+      # key is a placeholder: nothing here calls a model.
+      - name: Start and answer
+        run: |
+          docker run --detach --name scopesteps --publish 10000:10000 \
+            --env DATABASE_URL=sqlite:////tmp/ci.db --env ANTHROPIC_API_KEY=placeholder \
+            scopesteps:ci
+          for _ in $(seq 60); do
+            curl --silent --fail http://127.0.0.1:10000/health/ready && break
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:10000/health/ready
+          curl --silent --fail http://127.0.0.1:10000/sign-in | grep --quiet '<div id="root">'
+      - name: Container log
+        if: failure()
+        run: docker logs scopesteps
+
   contract:
     name: API contract
     runs-on: ubuntu-latest

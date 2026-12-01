@@ -175,6 +175,32 @@ class Settings(BaseSettings):
             )
         return self
 
+    # Hosting on Render (ADR 0033). The container sets API_HOST=0.0.0.0; these settings change
+    # nothing locally while they are unset.
+    # The port the host assigns. Set, it replaces API_PORT.
+    port: int | None = Field(default=None, ge=1, le=65535)
+    # Addresses or CIDR ranges whose X-Forwarded-For and X-Forwarded-Proto headers uvicorn
+    # believes, so per-IP rate limits see the client and not the proxy. Never `*` behind a proxy
+    # that appends to a header the client sent: the client could then choose its own address.
+    forwarded_allow_ips: str = "127.0.0.1"
+    # The built web app (`apps/web/dist`) to serve from the API's own origin. Unset, the API
+    # serves only itself and the Vite dev server proxies to it.
+    web_dist_dir: Path | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def use_the_psycopg_driver(cls, value: str) -> str:
+        """Hosts hand out `postgres://` or `postgresql://` URLs; SQLAlchemy would read those as
+        psycopg2, which is not installed."""
+        scheme, separator, rest = value.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return f"postgresql+psycopg://{rest}"
+        return value
+
+    @property
+    def listen_port(self) -> int:
+        return self.api_port if self.port is None else self.port
+
     @field_validator("cors_allowed_origins", "enabled_modules", mode="before")
     @classmethod
     def split_comma_separated(cls, value: object) -> object:

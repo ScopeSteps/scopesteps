@@ -45,9 +45,11 @@ from scopesteps.api.redaction import redact_link_tokens_in_access_log
 from scopesteps.api.request_id import HEADER as REQUEST_ID_HEADER
 from scopesteps.api.request_id import RequestIdMiddleware
 from scopesteps.api.request_origins import resolve_request_origins
+from scopesteps.api.security_headers import SecurityHeadersMiddleware
 from scopesteps.api.seed import LOCAL_REVIEWER_ID
 from scopesteps.api.settings import Settings, get_settings
 from scopesteps.api.source_usage import resolve_source_usage_reader
+from scopesteps.api.web_app import mount_web_app
 from scopesteps.backlog.client import MAX_EPICS, MAX_STORIES, get_decision_reader
 from scopesteps.change_control.client import (
     get_after_approval,
@@ -202,6 +204,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=[REQUEST_ID_HEADER, "Content-Disposition"],
     )
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(
+        SecurityHeadersMiddleware, strict_transport=not settings.is_local_environment
+    )
     register_error_handlers(app)
 
     app.include_router(health.router)
@@ -215,6 +220,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             responses=ERROR_RESPONSES,
             dependencies=[Depends(get_current_actor)],
         )
+    if settings.web_dist_dir is not None:
+        mount_web_app(app, settings.web_dist_dir)
     return app
 
 
