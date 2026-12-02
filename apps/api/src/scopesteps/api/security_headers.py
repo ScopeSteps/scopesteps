@@ -4,8 +4,13 @@ from anywhere but the app's own origin."""
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-# The built web app loads only its own hashed files: no inline script or style, no CDN.
-APP_POLICY = "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
+# The built web app loads only its own hashed files: no inline script or style, no CDN. The one
+# exception is a frame: the landing page's demo videos play in YouTube's privacy-enhanced player,
+# which it adds only when a visitor chooses to play one.
+APP_POLICY = (
+    "default-src 'self'; frame-src https://www.youtube-nocookie.com; "
+    "base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
+)
 # FastAPI's Swagger UI page loads its script and styles from jsDelivr and starts with an inline
 # script, so `/docs` needs a looser policy than the app.
 DOCS_POLICY = (

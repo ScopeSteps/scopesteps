@@ -94,6 +94,12 @@ it on in the pull request that delivers its API.
 - Wording follows the prototype: sentence case, plain verbs on buttons ("Approve as v1",
   "Add source"), and the same name for a thing on every screen.
 
+- The public landing page (`apps/web/src/app/landing/`) is what a signed-out visitor sees at
+  `/`; a signed-in user sees their home page at the same address. It uses the same tokens and
+  components. Its calls to action use the `lg` button size (48px touch target), and buttons on
+  an accent band use the `on-accent` and `on-accent-outline` variants. A video is a facade (our
+  own screenshot and a play button) until the visitor plays it.
+
 ## States
 
 Every screen and component handles loading, empty, error and success:

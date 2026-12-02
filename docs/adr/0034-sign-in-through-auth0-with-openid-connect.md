@@ -107,3 +107,11 @@ JWT checks on every request. Posting our own password form to the provider is no
   not this decision.
 - Out of scope, unchanged from ADR 0007: audit events for sign-in and sign-out, and ending a
   person's other sessions.
+
+## Note (2026-12-01): signed out lands on the landing page
+
+The provider still returns people to `/signed-out`, so the registered logout URL does not change.
+That page now drops everything cached and goes on to the public landing page at `/`, which says
+"You have signed out of ScopeSteps." Before, it was a card with a "Sign in again" button, and
+nothing else to do. Returning to the home page after sign-out is what most web products do.
+Every page outside the app also links its ScopeSteps brand to `/`.
