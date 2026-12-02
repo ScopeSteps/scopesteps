@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import {
   AUDIENCES,
@@ -18,10 +19,10 @@ import { StepTour } from '@/app/landing/StepTour';
 import { VideoFacade } from '@/app/landing/VideoFacade';
 import { SIGN_IN_ROUTE } from '@/app/paths';
 import { isSignedOutState } from '@/app/signedOutState';
-import { Banner } from '@/components/Banner';
 import { BrandMark } from '@/components/BrandMark';
 import { ButtonLink } from '@/components/ButtonLink';
 import { buttonClasses } from '@/components/buttonClasses';
+import { useToast } from '@/components/toastContext';
 import { cx } from '@/lib/cx';
 
 const SECTIONS = [
@@ -35,7 +36,7 @@ const SECTIONS = [
 
 /** What a signed-out visitor sees at `/`: what ScopeSteps is, its demos, and the way to sign in. */
 export function LandingPage() {
-  const signedOut = isSignedOutState(useLocation().state);
+  useSignedOutToast();
   return (
     <div className="min-h-full scroll-smooth bg-surface text-base leading-relaxed motion-reduce:scroll-auto">
       <a
@@ -67,11 +68,6 @@ export function LandingPage() {
       </header>
 
       <main id="main" className="scroll-mt-20">
-        {signedOut && (
-          <div className="mx-auto max-w-[1240px] px-[max(5vw,16px)] pt-6">
-            <Banner role="status">You have signed out of ScopeSteps.</Banner>
-          </div>
-        )}
         <Hero />
         <Problem />
         <Band id="how" title="From a meeting transcript to an approved backlog, in six steps" alt>
@@ -130,6 +126,28 @@ export function LandingPage() {
       </footer>
     </div>
   );
+}
+
+/**
+ * Confirms a sign-out with a toast, the design system's confirmation of an action that already
+ * happened. The navigation state is then cleared, so a reload does not say it again.
+ */
+function useSignedOutToast() {
+  const location = useLocation();
+  const state: unknown = location.state;
+  const { pathname, hash } = location;
+  const navigate = useNavigate();
+  const showToast = useToast();
+  const shown = useRef(false);
+
+  useEffect(() => {
+    if (!isSignedOutState(state) || shown.current) {
+      return;
+    }
+    shown.current = true;
+    showToast('You have signed out of ScopeSteps.');
+    void navigate({ pathname, hash }, { replace: true, state: null });
+  }, [state, pathname, hash, navigate, showToast]);
 }
 
 interface BandProps {
