@@ -43,13 +43,8 @@ Do this once, after the `Dockerfile` and `render.yaml` are on `main`.
    change `APP_BASE_URL`, `CORS_ALLOWED_ORIGINS` and `OIDC_REDIRECT_URL` in `render.yaml`.
 7. Add the address to Auth0: `<address>/api/v1/auth/callback` to Allowed Callback URLs and
    `<address>/signed-out` to Allowed Logout URLs.
-8. Brand the Auth0 login page in **Branding → Universal Login**: primary colour `#4F46E5`,
-   page background `#F8FAFC`. Set the logo in that page's **Company Logo** and in the
-   application's **Application Logo**, both to
-   `https://cdn.jsdelivr.net/gh/ScopeSteps/scopesteps@<commit>/apps/web/public/brand/scopesteps-mark.png`,
-   where `<commit>` is a commit on `main` that has the file. The free Render service sleeps, so
-   the logo comes from jsDelivr's CDN, not from the service. Pinned to a commit, the URL never
-   changes. When the logo changes, set the new commit.
+8. Brand the Auth0 login and sign-up pages as the
+   [Auth0 branding runbook](auth0-branding.md) says: theme, logo, favicon and text.
 9. Put a reminder in the calendar for day 25: upgrade Postgres (below).
 
 ## After every deploy
