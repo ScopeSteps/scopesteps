@@ -20,14 +20,17 @@ function loginUrl(query = ''): string {
 }
 
 let assign: MockInstance<(url: string) => void>;
+let replace: MockInstance<(url: string) => void>;
 
 beforeEach(() => {
   window.localStorage.clear();
   assign = vi.spyOn(browserLocation, 'assign').mockImplementation(() => undefined);
+  replace = vi.spyOn(browserLocation, 'replace').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   assign.mockRestore();
+  replace.mockRestore();
 });
 
 describe('Signing in through the identity provider', () => {
@@ -37,7 +40,7 @@ describe('Signing in through the identity provider', () => {
     renderApp(deepLink);
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith(
+      expect(replace).toHaveBeenCalledWith(
         loginUrl(`?${new URLSearchParams({ next: deepLink }).toString()}`),
       );
     });
@@ -54,7 +57,7 @@ describe('Signing in through the identity provider', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Activity' }));
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith(
+      expect(replace).toHaveBeenCalledWith(
         loginUrl(`?next=${encodeURIComponent(`/projects/${PROJECT_ID}/activity`)}`),
       );
     });
@@ -65,7 +68,7 @@ describe('Signing in through the identity provider', () => {
     renderApp('/sign-in?next=//evil.example');
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith(loginUrl());
+      expect(replace).toHaveBeenCalledWith(loginUrl());
     });
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
   });
@@ -98,6 +101,7 @@ describe('The signed-out page', () => {
     expect(screen.getByRole('heading', { level: 1, name: /asks before it guesses/ })).toBeVisible();
     await expectNoAccessibilityViolations();
     expect(assign).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
 

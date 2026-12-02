@@ -7,11 +7,12 @@ import { browserLocation } from '@/lib/browserLocation';
 
 /**
  * Sends the browser to the identity provider's sign-in, which returns to `returnTo` afterwards
- * (ADR 0034). It is a full navigation, so nothing cached survives for whoever signs in.
+ * (ADR 0034). It is a full navigation, so nothing cached survives for whoever signs in. It
+ * replaces this page in the history, so Back from the provider returns to the page before.
  */
 export function LeavingForSignIn({ returnTo }: { returnTo: string }) {
   useEffect(() => {
-    browserLocation.assign(providerLoginUrl(safeReturnPath(returnTo)));
+    browserLocation.replace(providerLoginUrl(safeReturnPath(returnTo)));
   }, [returnTo]);
 
   return (
