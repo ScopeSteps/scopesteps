@@ -97,17 +97,31 @@ Pinned to a commit, a URL never changes. When the image changes, set the new com
 ## Text
 
 **Branding → Universal Login → Edit text and translations**, language English, then **Save
-Changes**. The defaults name both the tenant and the application, which are both "ScopeSteps",
-so they repeat the name.
+Changes** on each screen. The changes keep Auth0's text in the app's sentence case, and stop it
+repeating "ScopeSteps": the defaults name both the tenant and the application.
 
-| Prompt   | Screen   | Field         | Value                                   |
-| -------- | -------- | ------------- | --------------------------------------- |
-| `login`  | `login`  | `description` | `Log in to continue to ${clientName}.`  |
-| `signup` | `signup` | `description` | `Sign up to continue to ${clientName}.` |
+| Prompt           | Screen                   | Field                | Value                                                                                                                                |
+| ---------------- | ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `login`          | `login`                  | `description`        | `Log in to continue to ${clientName}.`                                                                                               |
+| `signup`         | `signup`                 | `description`        | `Sign up to continue to ${clientName}.`                                                                                              |
+| `reset-password` | `reset-password-request` | `title`              | `Forgot your password?`                                                                                                              |
+| `reset-password` | `reset-password-email`   | `title`              | `Check your email`                                                                                                                   |
+| `reset-password` | `reset-password`         | `title`              | `Change your password`                                                                                                               |
+| `reset-password` | `reset-password-success` | `eventTitle`         | `Password changed`                                                                                                                   |
+| `reset-password` | `reset-password-error`   | `eventTitleExpired`  | `Link expired`                                                                                                                       |
+| `reset-password` | `reset-password-error`   | `eventTitleGeneric`  | `Please try again`                                                                                                                   |
+| `reset-password` | `reset-password-error`   | `eventTitleUsed`     | `Invalid link`                                                                                                                       |
+| `reset-password` | `reset-password-error`   | `descriptionExpired` | `To reset your password, return to the login page and select "Reset password" to send a new email.`                                  |
+| `reset-password` | `reset-password-error`   | `descriptionGeneric` | `Something went wrong. Please return to the login page and select "Reset password" to try again.`                                    |
+| `reset-password` | `reset-password-error`   | `descriptionUsed`    | `This link has already been used. To reset your password, return to the login page and select "Reset password" to send a new email.` |
+
+The error screen's defaults told people to select "Forgot Your Password", but the login page's
+link says "Reset password" (`login` → `forgotPasswordText`), so the descriptions name that link.
 
 ## Check
 
 Open the deployed app's `/sign-in`, then **Sign up** and **Reset password** on the Auth0 page.
+The reset page's title is "Forgot your password?".
 Every page shows the light-on-dark mark, Figtree, the indigo button and the dark background, and
 the login and sign-up pages say "… to continue to ScopeSteps." Auth0 can show the old page for
 a few seconds after a save.
