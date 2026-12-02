@@ -9,14 +9,17 @@ import { renderApp } from '@/test/renderApp';
 import { mockProviderSession, mockSession } from '@/test/session';
 
 let assign: MockInstance<(url: string) => void>;
+let replace: MockInstance<(url: string) => void>;
 
 beforeEach(() => {
   window.localStorage.clear();
   assign = vi.spyOn(browserLocation, 'assign').mockImplementation(() => undefined);
+  replace = vi.spyOn(browserLocation, 'replace').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   assign.mockRestore();
+  replace.mockRestore();
 });
 
 function landingHeading() {
@@ -31,6 +34,7 @@ describe('LandingPage', () => {
     expect(await landingHeading()).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(assign).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
     await expectNoAccessibilityViolations();
   });
 
@@ -52,7 +56,7 @@ describe('LandingPage', () => {
     await userEvent.click(nav.getByRole('link', { name: 'Sign in' }));
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith(`${window.location.origin}/api/v1/auth/login`);
+      expect(replace).toHaveBeenCalledWith(`${window.location.origin}/api/v1/auth/login`);
     });
   });
 
