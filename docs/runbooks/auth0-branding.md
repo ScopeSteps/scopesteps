@@ -3,11 +3,12 @@
 How the Auth0 login and sign-up pages are made to look like ScopeSteps, and how to set them up
 again on a new tenant. Sign-in through Auth0 is [ADR 0034](../adr/0034-sign-in-through-auth0-with-openid-connect.md).
 Auth0 keeps these settings itself, not in this repository, so this page is their record. Each
-value comes from a design token in [apps/web/src/index.css](../../apps/web/src/index.css) (light
-theme). When a token changes, change it here and in Auth0 too.
+value comes from a design token in [apps/web/src/index.css](../../apps/web/src/index.css). When
+a token changes, change it here and in Auth0 too.
 
-The login page is light only. Auth0's no-code theme has one fixed set of colours and cannot
-follow the visitor's system theme (see [Dark mode](#dark-mode)).
+The login pages use the app's **dark** theme, for everyone. Auth0's no-code theme has one fixed
+set of colours and cannot follow the visitor's system theme (see [Light and dark](#light-and-dark)).
+The light values are kept below, to switch back.
 
 ## Tenant
 
@@ -19,28 +20,38 @@ follow the visitor's system theme (see [Dark mode](#dark-mode)).
 
 ### Colours
 
-| Field                       | Value     | Token                     |
-| --------------------------- | --------- | ------------------------- |
-| Primary button              | `#4F46E5` | `--indigo` (accent)       |
-| Primary button label        | `#FFFFFF` | `--indigo-fg`             |
-| Secondary button border     | `#E2E8F0` | `--line`                  |
-| Secondary button label      | `#0F172A` | `--fg`                    |
-| Read-only background        | `#F1F5F9` | `--surface-2`             |
-| Base Focus Color            | `#4F46E5` | `--indigo`                |
-| Base Hover Color            | `#4338CA` | `--indigo-hover`          |
-| Links & focused components  | `#4338CA` | `--indigo-ink`            |
-| Header                      | `#0F172A` | `--fg`                    |
-| Body                        | `#475569` | `--muted`                 |
-| Widget background           | `#FFFFFF` | `--surface`               |
-| Widget border               | `#E2E8F0` | `--line`                  |
-| Input labels & placeholders | `#64748B` | `--subtle`                |
-| Input filled text           | `#0F172A` | `--fg`                    |
-| Input border                | `#E2E8F0` | `--line` (as `TextField`) |
-| Input background            | `#FFFFFF` | `--surface`               |
-| Icons                       | `#64748B` | `--subtle`                |
-| Error                       | `#B91C1C` | `--bad-ink`               |
-| Success                     | `#047857` | `--ok-ink`                |
-| Captcha Widget Theme        | Light     | The page is light only    |
+| Field                       | Dark (live) | Light     | Token                          |
+| --------------------------- | ----------- | --------- | ------------------------------ |
+| Primary button              | `#4F46E5`   | `#4F46E5` | `--indigo`, light value ¹      |
+| Primary button label        | `#FFFFFF`   | `#FFFFFF` | `--indigo-fg`                  |
+| Secondary button border     | `#334155`   | `#E2E8F0` | `--line`                       |
+| Secondary button label      | `#F8FAFC`   | `#0F172A` | `--fg`                         |
+| Read-only background        | `#172033`   | `#F1F5F9` | `--surface-2`                  |
+| Base Focus Color            | `#6366F1`   | `#4F46E5` | `--indigo`                     |
+| Base Hover Color            | `#4338CA`   | `#4338CA` | Light `--indigo-hover` ²       |
+| Links & focused components  | `#A5B4FC`   | `#4338CA` | `--indigo-ink`                 |
+| Header                      | `#F8FAFC`   | `#0F172A` | `--fg`                         |
+| Body                        | `#94A3B8`   | `#475569` | `--muted`                      |
+| Widget background           | `#1E293B`   | `#FFFFFF` | `--surface`                    |
+| Widget border               | `#334155`   | `#E2E8F0` | `--line`                       |
+| Input labels & placeholders | `#94A3B8`   | `#64748B` | `--subtle`                     |
+| Input filled text           | `#F8FAFC`   | `#0F172A` | `--fg`                         |
+| Input border                | `#64748B`   | `#64748B` | No token yet ⁴                 |
+| Input background            | `#0F172A`   | `#FFFFFF` | Dark `--bg`, light `--surface` |
+| Icons                       | `#94A3B8`   | `#64748B` | `--subtle`                     |
+| Error                       | `#FCA5A5`   | `#B91C1C` | `--bad-ink` ³                  |
+| Success                     | `#6EE7B7`   | `#047857` | `--ok-ink`                     |
+| Captcha Widget Theme        | Dark        | Light     | The page's theme               |
+
+1. The dark `--indigo` (`#6366F1`) with white text is 4.47:1, under the 4.5:1 AA minimum, so
+   the button keeps the light value (6.3:1).
+2. The dark `--indigo-hover` (`#818CF8`) would put white text on a light colour, so hover keeps
+   the light value.
+3. Auth0 also uses this colour for error banners and picks dark text on it, which reads well.
+4. A form field's edge needs at least 3:1 contrast with what is around it (WCAG 1.4.11).
+   `--line` gives 1.41:1 on the dark card and 1.23:1 on the light one; `#64748B` gives 3.07:1 and
+   4.76:1. The app's `TextField` still uses `--line`. The dark input fill is the page colour, so
+   the field reads as a box sunk into the card.
 
 ### Fonts
 
@@ -66,10 +77,12 @@ follow the visitor's system theme (see [Dark mode](#dark-mode)).
 
 ### Widget
 
-- **Logo URL:** the ScopeSteps mark,
-  `https://cdn.jsdelivr.net/gh/ScopeSteps/scopesteps@<commit>/apps/web/public/brand/scopesteps-mark.png`,
-  at 52px. `<commit>` is a commit on `main` that has the file.
-- Set the same URL in **Applications → ScopeSteps → Settings → Application Logo**.
+- **Logo URL:** the light-on-dark mark,
+  `https://cdn.jsdelivr.net/gh/ScopeSteps/scopesteps@<commit>/apps/web/public/brand/scopesteps-mark-dark.png`,
+  at 52px. `<commit>` is a commit on `main` that has the file. On the light theme, use
+  `scopesteps-mark.png`, whose dark outline would almost disappear on a dark page.
+- **Applications → ScopeSteps → Settings → Application Logo:** `scopesteps-mark.png`, the dark
+  outline. Auth0 shows it on its own light pages, not on the login page.
 
 The free Render service sleeps, so images come from jsDelivr's CDN, not from the service.
 Pinned to a commit, a URL never changes. When the image changes, set the new commit.
@@ -78,7 +91,7 @@ Pinned to a commit, a URL never changes. When the image changes, set the new com
 
 - **Favicon URL:**
   `https://cdn.jsdelivr.net/gh/ScopeSteps/scopesteps@<commit>/apps/web/public/favicon.svg`.
-- **Background colour:** `#F8FAFC` (`--bg`).
+- **Background colour:** `#0F172A` (`--bg`, dark). Light: `#F8FAFC`.
 - **Page layout:** centre.
 
 ## Text
@@ -94,14 +107,15 @@ so they repeat the name.
 
 ## Check
 
-Open the deployed app's `/sign-in`, then **Sign up** on the Auth0 page. Both pages show the
-mark, Figtree, the indigo button and the light background, and say "… to continue to
-ScopeSteps." Auth0 can show the old page for a few seconds after a save.
+Open the deployed app's `/sign-in`, then **Sign up** and **Reset password** on the Auth0 page.
+Every page shows the light-on-dark mark, Figtree, the indigo button and the dark background, and
+the login and sign-up pages say "… to continue to ScopeSteps." Auth0 can show the old page for
+a few seconds after a save.
 
-## Dark mode
+## Light and dark
 
-Following the system theme needs a custom page template with CSS for
-`prefers-color-scheme: dark`. Auth0 allows templates only on a custom domain, and they are set
-through the Management API, not the dashboard. Without that, the page stays light: dark mode
-would need a second logo with a light outline, and Auth0's default text and error colours are
-designed for light pages.
+The theme is one fixed set of colours, so the pages are dark for everyone, whatever the
+visitor's system theme. Following the system theme needs a custom page template with CSS for
+`prefers-color-scheme`. Auth0 allows templates only on a custom domain, and they are set through
+the Management API, not the dashboard. To switch the fixed theme, use the other column of
+[Colours](#colours), the other logo and the other background.
