@@ -171,3 +171,10 @@ so the history stays append-only. The answer is validated with the full Pydantic
 the step's single repair, as any other. The adapter remembers the schema, so the refused request
 is not sent again in that process. A smaller change-set schema that compiles stays possible if the
 change evaluations show this is not reliable enough.
+
+## Notes added 2026-12-01 (SDK 2.x)
+
+The decision is unchanged. The SDK moves to `anthropic==2.7.0`, which sends API version
+`2026-10-21` and the key as `Authorization: Bearer` instead of `x-api-key`. None of that
+version's breaking changes reach the adapter: it sends no sampling parameters, no documents in
+assistant messages and no citations in user messages, and it gives the client only an API key.
