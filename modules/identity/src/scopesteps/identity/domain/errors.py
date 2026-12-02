@@ -30,7 +30,7 @@ class SignInDisabledError(UnavailableError):
     code = "SIGN_IN_DISABLED"
 
     def __init__(self) -> None:
-        super().__init__("Sign-in is not enabled on this server (AUTH_MODE is not session)")
+        super().__init__("This way of signing in is not enabled on this server (see AUTH_MODE)")
 
 
 class EmailNotVerifiedError(PermissionDeniedError):
@@ -42,6 +42,55 @@ class EmailNotVerifiedError(PermissionDeniedError):
         super().__init__(
             "Confirm your email address first: open the link we sent you, or ask for a new one."
         )
+
+
+class NotInvitedError(PermissionDeniedError):
+    """A person the identity provider knows but this server has no account or open invitation
+    for (ADR 0034)."""
+
+    code = "NOT_INVITED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "ScopeSteps is by invitation only. Ask a project approver to invite this email address."
+        )
+
+
+class ProviderEmailNotVerifiedError(PermissionDeniedError):
+    """The identity provider has not confirmed the person's email, so it cannot identify an
+    account or answer an invitation yet."""
+
+    code = "EMAIL_NOT_VERIFIED"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Confirm your email address with the link the sign-in service sent you, then sign in "
+            "again."
+        )
+
+
+class AccountLinkedElsewhereError(ConflictError):
+    """The email's account already signs in with another identity at the provider."""
+
+    code = "ACCOUNT_LINKED_ELSEWHERE"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Another sign-in already uses the account for this email address. Sign in the way you "
+            "did before."
+        )
+
+
+class SignInFailedError(UpstreamError):
+    """One answer for every sign-in through the provider that did not complete: a refused or
+    cancelled login, a stale or forged callback, or a token that failed its checks. The cause is
+    logged, never shown."""
+
+    code = "SIGN_IN_FAILED"
+
+    def __init__(self, cause: str) -> None:
+        super().__init__("Sign-in did not complete. Try again.")
+        self.cause = cause
 
 
 class TokenInvalidError(NotFoundError):
@@ -116,3 +165,15 @@ class EmailFailedError(UpstreamError):
 
     def __init__(self) -> None:
         super().__init__("The email could not be sent. Try again later, or copy the link instead.")
+
+
+class EmailDisabledError(UnavailableError):
+    """`EMAIL_ENABLED` is false on this server, so a request only email can complete is refused
+    rather than answered as if a message went out."""
+
+    code = "EMAIL_DISABLED"
+
+    def __init__(
+        self, message: str = "Email is turned off on this server. Copy the link instead."
+    ) -> None:
+        super().__init__(message)

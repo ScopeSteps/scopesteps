@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session as DatabaseSession
 
 from scopesteps.identity.application.accounts import EmailToken
 from scopesteps.identity.application.limits import Bucket
+from scopesteps.identity.application.sign_in import ProviderSubject
 from scopesteps.identity.client import DirectoryMember, Role, UserId, highest_role
 from scopesteps.identity.domain.invitation import Invitation, InvitationId
 from scopesteps.identity.domain.profile import Profile
@@ -65,6 +66,34 @@ class SqlUserRepository:
             select(UserRecord).where(func.lower(UserRecord.email) == email)
         ).one_or_none()
         return None if record is None else _user(record)
+
+    def by_provider_subject(self, subject: ProviderSubject) -> User | None:
+        record = self._session.scalars(
+            select(UserRecord).where(
+                UserRecord.idp_issuer == subject.issuer, UserRecord.idp_subject == subject.subject
+            )
+        ).one_or_none()
+        return None if record is None else _user(record)
+
+    def provider_subject_of(self, user_id: UserId) -> ProviderSubject | None:
+        record = self._session.get(UserRecord, user_id)
+        if record is None or record.idp_issuer is None or record.idp_subject is None:
+            return None
+        return ProviderSubject(issuer=record.idp_issuer, subject=record.idp_subject)
+
+    def hand_over_to_provider(self, user_id: UserId, *, display_name: str | None) -> None:
+        values: dict[str, object] = {"password_hash": None}
+        if display_name is not None:
+            values["display_name"] = display_name
+        self._session.execute(update(UserRecord).where(UserRecord.id == user_id).values(values))
+
+    def link_provider_subject(self, user_id: UserId, subject: ProviderSubject) -> None:
+        self._session.flush()
+        self._session.execute(
+            update(UserRecord)
+            .where(UserRecord.id == user_id)
+            .values(idp_issuer=subject.issuer, idp_subject=subject.subject)
+        )
 
     def reset_unverified(self, user_id: UserId, display_name: str, password_hash: str) -> None:
         self._session.execute(
@@ -238,6 +267,19 @@ class SqlSessionRepository:
 
     def delete_expired(self, now: datetime) -> None:
         self._session.execute(delete(SessionRecord).where(SessionRecord.expires_at <= now))
+
+    def attach_id_token(self, session_id: SessionId, id_token: str) -> None:
+        self._session.flush()
+        self._session.execute(
+            update(SessionRecord)
+            .where(SessionRecord.id == session_id)
+            .values(idp_id_token=id_token)
+        )
+
+    def id_token_of(self, token_hash: str) -> str | None:
+        return self._session.scalar(
+            select(SessionRecord.idp_id_token).where(SessionRecord.token_hash == token_hash)
+        )
 
 
 class SqlMemberStore:
@@ -495,6 +537,18 @@ class SqlInvitationStore:
             )
         ).one_or_none()
         return None if record is None else _invitation(record)
+
+    def exists_for_email(self, email: str, now: datetime) -> bool:
+        found = self._session.scalar(
+            select(InvitationRecord.id)
+            .where(
+                InvitationRecord.email == email,
+                InvitationRecord.accepted_at.is_(None),
+                InvitationRecord.expires_at > now,
+            )
+            .limit(1)
+        )
+        return found is not None
 
     def waiting(self, project_id: ProjectId) -> list[Invitation]:
         records = self._session.scalars(

@@ -43,17 +43,30 @@ def mention(user: Any) -> str:
 class Team:
     """The demo project's viewer, editor and approver, each signed in in their own browser."""
 
-    def __init__(self, make_client: ClientFactory, database_url: str, password: str) -> None:
+    def __init__(
+        self,
+        make_client: ClientFactory,
+        database_url: str,
+        password: str,
+        *,
+        email_enabled: bool = True,
+    ) -> None:
         self.make_client = make_client
         self.database_url = database_url
         self.password = password
+        self.email_enabled = email_enabled
         self.mail = RecordingEmailSender()
         self.browsers: dict[str, TestClient] = {}
         self.keys = 0
 
     def as_(self, user: Any) -> TestClient:
         if user.email not in self.browsers:
-            client = self.make_client(self.database_url, auth_mode="session", app_base_url=BASE_URL)
+            client = self.make_client(
+                self.database_url,
+                auth_mode="session",
+                app_base_url=BASE_URL,
+                email_enabled=self.email_enabled,
+            )
             client.app.state.email_sender = self.mail  # type: ignore[attr-defined]
             response = client.post(
                 "/api/v1/auth/sign-in", json={"email": user.email, "password": self.password}
@@ -115,19 +128,28 @@ class Team:
         job = cast(NotificationJob, client.app.state.notification_job)  # type: ignore[attr-defined]
         return job.tick(utc_now() + timedelta(minutes=minutes))
 
+    def restart(self, *, email_enabled: bool) -> None:
+        """The API starts again with email switched; everyone signs in afresh."""
+        self.email_enabled = email_enabled
+        self.browsers.clear()
+
     def remove(self, user: Any) -> None:
         response = self.as_(APPROVER).delete(f"{PROJECT}/members/{user.id}")
         assert response.status_code == 204, response.text
 
 
 @pytest.fixture
-def team(migrated_database_url: str, make_client: ClientFactory) -> Team:
+def team(
+    migrated_database_url: str, make_client: ClientFactory, request: pytest.FixtureRequest
+) -> Team:
+    """Email is on unless a test parametrizes it indirectly with False."""
     password = secrets.token_urlsafe(16)
     engine = create_database_engine(migrated_database_url)
     with create_session_factory(engine)() as session:
         seed(session, account_password=password, hasher=WEAK_HASHER)
     engine.dispose()
-    return Team(make_client, migrated_database_url, password)
+    email_enabled: bool = getattr(request, "param", True)
+    return Team(make_client, migrated_database_url, password, email_enabled=email_enabled)
 
 
 def test_the_picker_finds_members_by_name_without_their_emails(team: Team) -> None:
@@ -549,6 +571,7 @@ def test_a_failed_email_logs_no_address(team: Team, caplog: pytest.LogCaptureFix
     assert all(VIEWER.email not in str(vars(record)) for record in caplog.records)
 
 
+@pytest.mark.parametrize("team", [True, False], ids=["email on", "email off"], indirect=True)
 def test_clean_up_deletes_only_notifications_past_ninety_days(team: Team) -> None:
     team.start(EDITOR, f"First, {mention(VIEWER)}")
     team.start(EDITOR, f"Second, {mention(VIEWER)}")
@@ -564,6 +587,34 @@ def test_clean_up_deletes_only_notifications_past_ninety_days(team: Team) -> Non
     team.tick()
 
     assert [n["id"] for n in team.inbox(VIEWER)] == [kept["id"]]
+
+
+@pytest.mark.parametrize("team", [False], ids=["email off"], indirect=True)
+def test_with_email_off_notifications_stay_in_the_app_and_nothing_is_emailed(team: Team) -> None:
+    thread = team.start(EDITOR, f"Over to {mention(VIEWER)}")
+    team.settings(VIEWER, mention=True, reply=True)
+    team.reply(APPROVER, thread, "A reply.")
+
+    assert (team.tick(), team.tick(16)) == (0, 0)
+
+    assert team.mail.sent == []
+    assert team.kinds(VIEWER) == ["replied", "mentioned"]
+    assert team.unread(VIEWER) == 2
+
+
+@pytest.mark.parametrize("team", [False], ids=["email off"], indirect=True)
+def test_turning_email_on_later_sends_only_what_happens_after(team: Team) -> None:
+    team.start(EDITOR, f"Before, {mention(VIEWER)}")
+    team.tick()
+
+    team.restart(email_enabled=True)
+    assert team.tick(16) == 0, "nothing from while email was off"
+    team.start(EDITOR, f"After, {mention(VIEWER)}")
+
+    assert team.tick(32) == 1
+    (message,) = team.mail.sent
+    assert message.to == VIEWER.email
+    assert team.unread(VIEWER) == 2, "the old notification still stands in the app"
 
 
 def test_the_activity_log_never_shows_mentions_or_comment_text(team: Team) -> None:

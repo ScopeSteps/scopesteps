@@ -99,6 +99,14 @@ class CheckYourEmailResponse(BaseModel):
     message: str
 
 
+class SignedOutResponse(BaseModel):
+    logout_url: str = Field(
+        description="Where the browser goes next: the identity provider's sign-out address, "
+        "which returns to the web app's `/signed-out` page, or `/signed-out` itself when the "
+        "provider cannot be reached."
+    )
+
+
 class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=1, max_length=200)
 
@@ -111,7 +119,9 @@ class InviteRequest(BaseModel):
     email: str = Field(min_length=1, max_length=MAX_EMAIL_LENGTH)
     role: GrantableRole = Field(description="Each role includes the ones below it (ADR 0024).")
     send_email: bool = Field(
-        default=True, description="Email the link; otherwise it is returned to copy."
+        default=True,
+        description="Email the link; otherwise it is returned to copy. While email is off "
+        "(`GET /config`), only false is accepted.",
     )
 
 

@@ -317,6 +317,25 @@
         "title": "AnswerRequest",
         "type": "object"
       },
+      "AppConfigResponse": {
+        "description": "Public: it says which features are on, never a setting's value or a secret.",
+        "properties": {
+          "auth_mode": {
+            "description": "How people sign in: `session` with the app's own email and password form, `oidc` by being sent to `GET /api/v1/auth/login` (ADR 0034), `local` not at all.",
+            "enum": ["local", "session", "oidc"],
+            "title": "Auth Mode",
+            "type": "string"
+          },
+          "email_enabled": {
+            "description": "False: nothing is emailed, so the app hides email choices and invitations are shared by link only.",
+            "title": "Email Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": ["auth_mode", "email_enabled"],
+        "title": "AppConfigResponse",
+        "type": "object"
+      },
       "ApproveRequest": {
         "description": "Approval binds to exact content: a stale revision, hash or baseline returns 409.",
         "properties": {
@@ -4319,7 +4338,7 @@
           },
           "send_email": {
             "default": true,
-            "description": "Email the link; otherwise it is returned to copy.",
+            "description": "Email the link; otherwise it is returned to copy. While email is off (`GET /config`), only false is accepted.",
             "title": "Send Email",
             "type": "boolean"
           }
@@ -7510,6 +7529,18 @@
         "title": "SignUpRequest",
         "type": "object"
       },
+      "SignedOutResponse": {
+        "properties": {
+          "logout_url": {
+            "description": "Where the browser goes next: the identity provider's sign-out address, which returns to the web app's `/signed-out` page, or `/signed-out` itself when the provider cannot be reached.",
+            "title": "Logout Url",
+            "type": "string"
+          }
+        },
+        "required": ["logout_url"],
+        "title": "SignedOutResponse",
+        "type": "object"
+      },
       "SourceBlockResponse": {
         "properties": {
           "id": {
@@ -8778,9 +8809,388 @@
         "tags": ["agent"]
       }
     },
+    "/api/v1/auth/callback": {
+      "get": {
+        "description": "Where the identity provider sends the browser back. On success it starts a session, as a\npassword sign-in does, and opens the page the sign-in started from.\n\nOtherwise it opens the web app's `/sign-in-problem` page with `reason` set to the error code\n(`NOT_INVITED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LINKED_ELSEWHERE` or `SIGN_IN_FAILED`) and\n`next` set to that page.",
+        "operationId": "finish_provider_sign_in_api_v1_auth_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`)"
+          }
+        },
+        "summary": "Finish Provider Sign In",
+        "tags": ["identity"]
+      }
+    },
+    "/api/v1/auth/login": {
+      "get": {
+        "description": "Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0034).\n\nA browser navigation, not a fetch: the answer is a redirect, with the pending sign-in in a\nshort-lived signed cookie.",
+        "operationId": "log_in_at_provider_api_v1_auth_login_get",
+        "parameters": [
+          {
+            "description": "The web app page to open afterwards, a path on this site. Anything else is replaced by `/`.",
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The web app page to open afterwards, a path on this site. Anything else is replaced by `/`.",
+              "title": "Next"
+            }
+          },
+          {
+            "description": "`signup` opens the provider's sign-up screen, for an invitation.",
+            "in": "query",
+            "name": "screen",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "signup",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`signup` opens the provider's sign-up screen, for an invitation.",
+              "title": "Screen"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`)"
+          }
+        },
+        "summary": "Log In At Provider",
+        "tags": ["identity"]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "End the session here and return where the browser goes to sign out at the provider too.\n\nThe provider then sends the browser to the web app's `/signed-out` page. Succeeds without a\nsession as well. When the provider cannot be reached, our session still ends and\n`logout_url` is `/signed-out` itself.",
+        "operationId": "log_out_at_provider_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`)"
+          }
+        },
+        "summary": "Log Out At Provider",
+        "tags": ["identity"]
+      }
+    },
     "/api/v1/auth/resend-verification": {
       "post": {
-        "description": "Send a new confirmation link to an account that has not confirmed its email. The answer\nis the same for every address.",
+        "description": "Send a new confirmation link to an account that has not confirmed its email. The answer\nis the same for every address; with email off it is `503 EMAIL_DISABLED` for every one.",
         "operationId": "resend_verification_api_v1_auth_resend_verification_post",
         "requestBody": {
           "content": {
@@ -8891,7 +9301,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Resend Verification",
@@ -9001,7 +9411,7 @@
                 }
               }
             },
-            "description": "`SIGN_IN_DISABLED`: the server runs with local development authentication"
+            "description": "`SIGN_IN_DISABLED`: the server runs with local development authentication, or signs in through an identity provider (`AUTH_MODE=oidc`)"
           }
         },
         "summary": "Sign In With Password",
@@ -9103,7 +9513,7 @@
     },
     "/api/v1/auth/sign-up": {
       "post": {
-        "description": "Create an account that can sign in once its email is confirmed by the link sent to it.\n\nThe answer is the same whether or not the address has an account; an existing owner is told\nby email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`.",
+        "description": "Create an account that can sign in once its email is confirmed by the link sent to it.\n\nThe answer is the same whether or not the address has an account; an existing owner is told\nby email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`. With email\noff nobody could confirm, so every sign-up is `503 EMAIL_DISABLED`; an invitation link still\ncreates an account.",
         "operationId": "sign_up_api_v1_auth_sign_up_post",
         "requestBody": {
           "content": {
@@ -9214,7 +9624,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Sign Up",
@@ -11192,6 +11602,36 @@
         },
         "summary": "Edit Comment",
         "tags": ["discussions"]
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "description": "How this server is set up, for the web app. Needs no session.",
+        "operationId": "get_app_config_api_v1_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get App Config",
+        "tags": ["config"]
       }
     },
     "/api/v1/invitations/{token}": {
@@ -14438,7 +14878,7 @@
     },
     "/api/v1/projects/{project_id}/invitations/{invitation_id}/email": {
       "post": {
-        "description": "Email a new link for the invitation; the previous one stops working. Approver only, at\nmost 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email\nservice refuses it.",
+        "description": "Email a new link for the invitation; the previous one stops working. Approver only, at\nmost 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email\nservice refuses it, `503 EMAIL_DISABLED` while email is off.",
         "operationId": "email_invitation_api_v1_projects__project_id__invitations__invitation_id__email_post",
         "parameters": [
           {
@@ -14571,7 +15011,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Email Invitation",
@@ -15782,7 +16222,7 @@
         "tags": ["identity"]
       },
       "post": {
-        "description": "Invite an email with a role. Approver only. Every invitation gets a personal\nlink that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;\nalready invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still\nstands and its link is returned to copy.",
+        "description": "Invite an email with a role. Approver only. Every invitation gets a personal\nlink that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;\nalready invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still\nstands and its link is returned to copy. `send_email` while email is off is\n`503 EMAIL_DISABLED`, and nothing is created.",
         "operationId": "invite_member_api_v1_projects__project_id__members_post",
         "parameters": [
           {
@@ -15905,7 +16345,7 @@
                 }
               }
             },
-            "description": "Service Unavailable"
+            "description": "`EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`)."
           }
         },
         "summary": "Invite Member",

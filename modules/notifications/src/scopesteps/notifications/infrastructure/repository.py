@@ -232,6 +232,15 @@ class SqlEmailQueue:
             .execution_options(synchronize_session=False)
         )
 
+    def settle_all_waiting(self) -> int:
+        result = self._session.execute(
+            update(NotificationRecord)
+            .where(NotificationRecord.email_waiting.is_(True))
+            .values(email_waiting=False)
+            .execution_options(synchronize_session=False)
+        )
+        return cast(CursorResult[Any], result).rowcount
+
     def commit(self) -> None:
         self._session.commit()
 

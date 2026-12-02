@@ -24,6 +24,78 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/callback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Finish Provider Sign In
+     * @description Where the identity provider sends the browser back. On success it starts a session, as a
+     *     password sign-in does, and opens the page the sign-in started from.
+     *
+     *     Otherwise it opens the web app's `/sign-in-problem` page with `reason` set to the error code
+     *     (`NOT_INVITED`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_LINKED_ELSEWHERE` or `SIGN_IN_FAILED`) and
+     *     `next` set to that page.
+     */
+    get: operations['finish_provider_sign_in_api_v1_auth_callback_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Log In At Provider
+     * @description Send the browser to the identity provider to sign in (`AUTH_MODE=oidc`, ADR 0034).
+     *
+     *     A browser navigation, not a fetch: the answer is a redirect, with the pending sign-in in a
+     *     short-lived signed cookie.
+     */
+    get: operations['log_in_at_provider_api_v1_auth_login_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/logout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Log Out At Provider
+     * @description End the session here and return where the browser goes to sign out at the provider too.
+     *
+     *     The provider then sends the browser to the web app's `/signed-out` page. Succeeds without a
+     *     session as well. When the provider cannot be reached, our session still ends and
+     *     `logout_url` is `/signed-out` itself.
+     */
+    post: operations['log_out_at_provider_api_v1_auth_logout_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/auth/resend-verification': {
     parameters: {
       query?: never;
@@ -36,7 +108,7 @@ export interface paths {
     /**
      * Resend Verification
      * @description Send a new confirmation link to an account that has not confirmed its email. The answer
-     *     is the same for every address.
+     *     is the same for every address; with email off it is `503 EMAIL_DISABLED` for every one.
      */
     post: operations['resend_verification_api_v1_auth_resend_verification_post'];
     delete?: never;
@@ -101,7 +173,9 @@ export interface paths {
      * @description Create an account that can sign in once its email is confirmed by the link sent to it.
      *
      *     The answer is the same whether or not the address has an account; an existing owner is told
-     *     by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`.
+     *     by email instead. A weak password is `422`, too many attempts `429 RATE_LIMITED`. With email
+     *     off nobody could confirm, so every sign-up is `503 EMAIL_DISABLED`; an invitation link still
+     *     creates an account.
      */
     post: operations['sign_up_api_v1_auth_sign_up_post'];
     delete?: never;
@@ -452,6 +526,26 @@ export interface paths {
      *     `COMMENT_CHANGED` with `details.current_revision` when `expected_revision` is stale.
      */
     patch: operations['edit_comment_api_v1_comments__comment_id__patch'];
+    trace?: never;
+  };
+  '/api/v1/config': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get App Config
+     * @description How this server is set up, for the web app. Needs no session.
+     */
+    get: operations['get_app_config_api_v1_config_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/v1/invitations/{token}': {
@@ -977,7 +1071,7 @@ export interface paths {
      * Email Invitation
      * @description Email a new link for the invitation; the previous one stops working. Approver only, at
      *     most 20 invitation emails an hour (`429 RATE_LIMITED`); `502 EMAIL_FAILED` when the email
-     *     service refuses it.
+     *     service refuses it, `503 EMAIL_DISABLED` while email is off.
      */
     post: operations['email_invitation_api_v1_projects__project_id__invitations__invitation_id__email_post'];
     delete?: never;
@@ -1148,7 +1242,8 @@ export interface paths {
      * @description Invite an email with a role. Approver only. Every invitation gets a personal
      *     link that works once and expires after 7 days. Already a member: `409 ALREADY_MEMBER`;
      *     already invited: `409 ALREADY_INVITED`. When the email cannot be sent the invitation still
-     *     stands and its link is returned to copy.
+     *     stands and its link is returned to copy. `send_email` while email is off is
+     *     `503 EMAIL_DISABLED`, and nothing is created.
      */
     post: operations['invite_member_api_v1_projects__project_id__members_post'];
     delete?: never;
@@ -1985,6 +2080,23 @@ export interface components {
        * @default false
        */
       skip: boolean;
+    };
+    /**
+     * AppConfigResponse
+     * @description Public: it says which features are on, never a setting's value or a secret.
+     */
+    AppConfigResponse: {
+      /**
+       * Auth Mode
+       * @description How people sign in: `session` with the app's own email and password form, `oidc` by being sent to `GET /api/v1/auth/login` (ADR 0034), `local` not at all.
+       * @enum {string}
+       */
+      auth_mode: 'local' | 'session' | 'oidc';
+      /**
+       * Email Enabled
+       * @description False: nothing is emailed, so the app hides email choices and invitations are shared by link only.
+       */
+      email_enabled: boolean;
     };
     /**
      * ApproveRequest
@@ -4044,7 +4156,7 @@ export interface components {
       role: 'viewer' | 'editor' | 'approver';
       /**
        * Send Email
-       * @description Email the link; otherwise it is returned to copy.
+       * @description Email the link; otherwise it is returned to copy. While email is off (`GET /config`), only false is accepted.
        * @default true
        */
       send_email: boolean;
@@ -5654,6 +5766,14 @@ export interface components {
        */
       password: string;
     };
+    /** SignedOutResponse */
+    SignedOutResponse: {
+      /**
+       * Logout Url
+       * @description Where the browser goes next: the identity provider's sign-out address, which returns to the web app's `/signed-out` page, or `/signed-out` itself when the provider cannot be reached.
+       */
+      logout_url: string;
+    };
     /** SourceBlockResponse */
     SourceBlockResponse: {
       /**
@@ -6397,6 +6517,287 @@ export interface operations {
       };
     };
   };
+  finish_provider_sign_in_api_v1_auth_callback_get: {
+    parameters: {
+      query?: {
+        state?: string | null;
+        code?: string | null;
+        error?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      303: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Implemented */
+      501: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description `SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`) */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  log_in_at_provider_api_v1_auth_login_get: {
+    parameters: {
+      query?: {
+        /** @description The web app page to open afterwards, a path on this site. Anything else is replaced by `/`. */
+        next?: string | null;
+        /** @description `signup` opens the provider's sign-up screen, for an invitation. */
+        screen?: 'signup' | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      303: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Implemented */
+      501: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description `SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`) */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  log_out_at_provider_api_v1_auth_logout_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignedOutResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Implemented */
+      501: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description `SIGN_IN_DISABLED`: the server does not sign in through an identity provider (`AUTH_MODE` is not `oidc`) */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   resend_verification_api_v1_auth_resend_verification_post: {
     parameters: {
       query?: never;
@@ -6491,7 +6892,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -6587,7 +6988,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description `SIGN_IN_DISABLED`: the server runs with local development authentication */
+      /** @description `SIGN_IN_DISABLED`: the server runs with local development authentication, or signs in through an identity provider (`AUTH_MODE=oidc`) */
       503: {
         headers: {
           [name: string]: unknown;
@@ -6782,7 +7183,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -8273,6 +8674,35 @@ export interface operations {
       };
       /** @description Service Unavailable */
       503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_app_config_api_v1_config_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppConfigResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
         headers: {
           [name: string]: unknown;
         };
@@ -11065,7 +11495,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -12262,7 +12692,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description Service Unavailable */
+      /** @description `EMAIL_DISABLED`: email is turned off on this server (`EMAIL_ENABLED`). */
       503: {
         headers: {
           [name: string]: unknown;

@@ -13,12 +13,17 @@ const SIGN_IN_PATH = '/api/v1/auth/sign-in';
  * An unset or empty VITE_API_BASE_URL means same origin (the Vite dev proxy locally).
  * The session cookie is HttpOnly and travels by itself; no script ever reads or stores it.
  */
-export const api = createClient<paths>({
-  baseUrl:
-    configuredBaseUrl === undefined || configuredBaseUrl === ''
-      ? window.location.origin
-      : configuredBaseUrl,
-});
+const baseUrl =
+  configuredBaseUrl === undefined || configuredBaseUrl === ''
+    ? window.location.origin
+    : configuredBaseUrl;
+
+export const api = createClient<paths>({ baseUrl });
+
+/** The absolute address of an API route the browser opens itself, such as the provider login. */
+export function apiUrl(pathAndQuery: string): string {
+  return new URL(pathAndQuery, baseUrl).toString();
+}
 
 api.use({
   onResponse({ request, response }) {

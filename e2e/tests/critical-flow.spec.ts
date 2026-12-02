@@ -92,7 +92,7 @@ async function signIn(browser: Browser, email: string): Promise<Page> {
   });
   contexts.push(context);
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/sign-in');
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();

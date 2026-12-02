@@ -1,0 +1,77 @@
+# Render Blueprint: the web service and its Postgres (ADR 0033). The deploy runbook is
+# docs/runbooks/deploy-render.md. Free plans are for the trial only: synthetic data, no backups,
+# and the free database expires after 30 days.
+services:
+  - type: web
+    name: scopesteps-web
+    runtime: docker
+    plan: free
+    # Ohio: closest to the team (Chicago). Fixed once created; keep it the same as the database's.
+    region: ohio
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Deploys a commit on main only once its GitHub checks pass.
+    autoDeployTrigger: checksPass
+    # Answers 200 only when the database is reachable and migrated.
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_ENV
+        # Keeps /docs; production turns it off.
+        value: demo
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scopesteps-db
+          property: connectionString
+      # The service's own address. Change all three if Render gives the service another one.
+      - key: APP_BASE_URL
+        value: https://scopesteps-web.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://scopesteps-web.onrender.com
+      - key: OIDC_REDIRECT_URL
+        value: https://scopesteps-web.onrender.com/api/v1/auth/callback
+      # Render's proxy reaches the app from 127.0.0.1. Its edge overwrites True-Client-IP with
+      # the client's address, while X-Forwarded-For keeps what the client sent (ADR 0033). Check
+      # after a deploy that the access log shows your own address (the runbook says how).
+      - key: FORWARDED_ALLOW_IPS
+        value: 127.0.0.1
+      - key: CLIENT_IP_HEADER
+        value: True-Client-IP
+      - key: AUTH_MODE
+        value: oidc
+      # Public values (they appear in every sign-in URL); the client secret stays in Render.
+      - key: OIDC_ISSUER
+        value: https://dev-hovlkts47bx0wakj.us.auth0.com/
+      - key: OIDC_CLIENT_ID
+        value: krDPzhHK4FzMXvQlM6bX9GeBjUlGYQGk
+      - key: EMAIL_ENABLED
+        value: 'false'
+      - key: MODEL_PROFILE
+        value: claude-mix-v1
+      - key: RUN_COST_LIMIT_USD
+        value: '1.50'
+      - key: PROJECT_COST_LIMIT_USD
+        value: '25'
+      # Secrets: Render asks for them when the Blueprint is created; they never enter Git.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: JIRA_TOKEN_KEY
+        sync: false
+      - key: OIDC_CLIENT_SECRET
+        sync: false
+      - key: OIDC_STATE_SECRET
+        sync: false
+      # The first people, who may sign up without an invitation. Personal data: set in Render.
+      - key: OIDC_SIGN_UP_ALLOWED_EMAILS
+        sync: false
+
+databases:
+  - name: scopesteps-db
+    plan: free
+    region: ohio
+    databaseName: scopesteps
+    user: scopesteps
+    # The major version CI migrates against.
+    postgresMajorVersion: '18'
+    # Reachable from Render's private network only, not the internet.
+    ipAllowList: []

@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from sqlalchemy import Enum, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from scopesteps.identity.client import Role
@@ -15,6 +15,7 @@ def _enum_values(enum_class: type[StrEnum]) -> list[str]:
 
 class UserRecord(Base):
     __tablename__ = "identity_users"
+    __table_args__ = (UniqueConstraint("idp_issuer", "idp_subject"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
@@ -28,6 +29,11 @@ class UserRecord(Base):
     # Null until the address is proven by a confirmation link or an accepted invitation; such an
     # account cannot sign in.
     email_verified_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # Who the person is at the OpenID Connect provider: the ID token's `iss` and `sub`, set at
+    # their first sign-in there. Both null for an account that has not signed in that way
+    # (ADR 0034).
+    idp_issuer: Mapped[str | None] = mapped_column(String(255))
+    idp_subject: Mapped[str | None] = mapped_column(String(255))
 
 
 class MembershipRecord(Base):
@@ -55,6 +61,9 @@ class SessionRecord(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     last_seen_at: Mapped[datetime] = mapped_column(UtcDateTime)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
+    # The provider's ID token from the sign-in that started this session, kept only to send as
+    # `id_token_hint` when the person signs out, and never sent to the browser (ADR 0034).
+    idp_id_token: Mapped[str | None] = mapped_column(Text)
 
 
 class MemberRevisionRecord(Base):

@@ -3,6 +3,7 @@ from functools import lru_cache
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -18,11 +19,19 @@ from scopesteps.agent.client import (
 from scopesteps.api.modules import MODULE_NAMES
 
 LOCAL_ENVIRONMENTS = frozenset({"local", "test"})
+# 256 bits as URL-safe base64, what `secrets.token_urlsafe(32)` gives.
+MIN_OIDC_STATE_SECRET_CHARS = 32
 
 
 class Settings(BaseSettings):
+    # A failed check otherwise quotes its input, and a cross-field check's input is every
+    # setting, secrets included.
     model_config = SettingsConfigDict(
-        env_file=".env", env_ignore_empty=True, extra="ignore", frozen=True
+        env_file=".env",
+        env_ignore_empty=True,
+        extra="ignore",
+        frozen=True,
+        hide_input_in_errors=True,
     )
 
     app_env: Literal["local", "test", "demo", "production"] = "local"
@@ -35,18 +44,24 @@ class Settings(BaseSettings):
     enabled_modules: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: list(MODULE_NAMES)
     )
-    # session: password sign-in and a session cookie. local: every request acts as the seeded
-    # reviewer, an explicit opt-in for tests and scripted local work (ADR 0007).
-    auth_mode: Literal["local", "session"] = "session"
+    # session: password sign-in and a session cookie. oidc: sign-in through an OpenID Connect
+    # provider, then the same session cookie (ADR 0034; its settings are the OIDC_ block below).
+    # local: every request acts as the seeded reviewer, an explicit opt-in for tests and scripted
+    # local work (ADR 0007).
+    auth_mode: Literal["local", "session", "oidc"] = "session"
     session_absolute_lifetime_minutes: int = Field(default=12 * 60, ge=5, le=7 * 24 * 60)
     session_idle_timeout_minutes: int = Field(default=2 * 60, ge=1)
     # The password `just seed` gives the synthetic accounts. Unset by default: no password is
     # committed, and the seed then leaves those accounts unable to sign in. Its length is checked
-    # by the seed, not here: a settings validation error would quote the value.
+    # by the seed, not here: only the seed uses it.
     seed_account_password: SecretStr | None = None
 
     # Where links in emails point: the web app's address as people reach it.
     app_base_url: str = "http://localhost:5173"
+    # Email switch. Off by default: nothing is sent or queued, invitations are shared by link,
+    # and sign-up by email and emailing an invitation answer `503 EMAIL_DISABLED`. In-app
+    # notifications are unchanged. Turn it on with the SMTP settings below (ADR 0019, 0021).
+    email_enabled: bool = False
     # Emails (sign-up confirmation, invitations) go out over SMTP, which Postmark, Resend and
     # Amazon SES all accept, so switching service is a settings change (ADR 0019). The defaults
     # are the local Mailpit inbox from `just mail`, so development never emails a real person.
@@ -118,7 +133,86 @@ class Settings(BaseSettings):
     otel_exporter_otlp_headers: SecretStr | None = None
     otel_service_name: str = "scopesteps-api"
 
-    @field_validator("cors_allowed_origins", "enabled_modules", mode="before")
+    # Sign-in through an OpenID Connect provider, used when AUTH_MODE=oidc (ADR 0034); all five
+    # are required then and ignored otherwise. The provider is Auth0: a Regular Web Application
+    # with the Authorization Code grant only.
+    # The issuer exactly as the provider names it; for Auth0 `https://<tenant>.us.auth0.com/`,
+    # with the trailing slash. Its discovery document is read at the first sign-in.
+    oidc_issuer: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: SecretStr | None = None
+    # The API's callback as the browser reaches it, registered with the provider:
+    # `<APP_BASE_URL>/api/v1/auth/callback`.
+    oidc_redirect_url: str | None = None
+    # Signs the short-lived cookie that carries a sign-in's state, nonce and PKCE verifier from
+    # login to callback. At least 32 characters, e.g. from `secrets.token_urlsafe(32)`. Changing
+    # it only fails the sign-ins under way.
+    oidc_state_secret: SecretStr | None = None
+    # Emails, comma-separated, that may sign up without an invitation: the first people of an
+    # empty server, who have nobody to invite them. They start with no projects. Everyone else
+    # still needs an invitation. Keep it short.
+    oidc_sign_up_allowed_emails: Annotated[list[str], NoDecode] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_oidc_settings(self) -> Self:
+        if self.auth_mode != "oidc":
+            return self
+        required = {
+            "OIDC_ISSUER": self.oidc_issuer,
+            "OIDC_CLIENT_ID": self.oidc_client_id,
+            "OIDC_CLIENT_SECRET": self.oidc_client_secret,
+            "OIDC_REDIRECT_URL": self.oidc_redirect_url,
+            "OIDC_STATE_SECRET": self.oidc_state_secret,
+        }
+        missing = [name for name, value in required.items() if value is None]
+        if missing:
+            raise ValueError(f"AUTH_MODE=oidc requires {', '.join(missing)}")
+        # Errors name the setting and never repeat its value: some of these are secrets.
+        if not _is_web_url(self.oidc_issuer, https_only=True):
+            raise ValueError("OIDC_ISSUER must be an https:// URL")
+        if not _is_web_url(self.oidc_redirect_url, https_only=not self.is_local_environment):
+            raise ValueError("OIDC_REDIRECT_URL must be an https:// URL (http:// only locally)")
+        secret = self.oidc_state_secret
+        if secret is not None and len(secret.get_secret_value()) < MIN_OIDC_STATE_SECRET_CHARS:
+            raise ValueError(
+                f"OIDC_STATE_SECRET must be at least {MIN_OIDC_STATE_SECRET_CHARS} characters"
+            )
+        return self
+
+    # Hosting on Render (ADR 0033). The container sets API_HOST=0.0.0.0; these settings change
+    # nothing locally while they are unset.
+    # The port the host assigns. Set, it replaces API_PORT.
+    port: int | None = Field(default=None, ge=1, le=65535)
+    # Addresses or CIDR ranges of the proxies whose headers say who the client is and which scheme
+    # it used, so per-IP rate limits and the access log see the client and not the proxy. Never
+    # `*` behind a proxy that appends to a header the client sent: the client could then choose
+    # its own address.
+    forwarded_allow_ips: str = "127.0.0.1"
+    # The header a trusted proxy sets to the client's address, read before X-Forwarded-For. On
+    # Render, `True-Client-IP`: its edge overwrites it, while X-Forwarded-For keeps what the client
+    # sent and ends with the edge's own address (ADR 0033).
+    client_ip_header: str | None = None
+    # The built web app (`apps/web/dist`) to serve from the API's own origin. Unset, the API
+    # serves only itself and the Vite dev server proxies to it.
+    web_dist_dir: Path | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def use_the_psycopg_driver(cls, value: str) -> str:
+        """Hosts hand out `postgres://` or `postgresql://` URLs; SQLAlchemy would read those as
+        psycopg2, which is not installed."""
+        scheme, separator, rest = value.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return f"postgresql+psycopg://{rest}"
+        return value
+
+    @property
+    def listen_port(self) -> int:
+        return self.api_port if self.port is None else self.port
+
+    @field_validator(
+        "cors_allowed_origins", "enabled_modules", "oidc_sign_up_allowed_emails", mode="before"
+    )
     @classmethod
     def split_comma_separated(cls, value: object) -> object:
         if isinstance(value, str):
@@ -217,6 +311,14 @@ class Settings(BaseSettings):
             if self.otel_exporter_otlp_headers is None
             else self.otel_exporter_otlp_headers.get_secret_value(),
         )
+
+
+def _is_web_url(value: str | None, *, https_only: bool) -> bool:
+    if value is None:
+        return False
+    parts = urlsplit(value)
+    schemes = {"https"} if https_only else {"https", "http"}
+    return parts.scheme in schemes and bool(parts.netloc)
 
 
 def _is_loopback_host(host: str) -> bool:

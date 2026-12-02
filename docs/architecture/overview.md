@@ -8,12 +8,18 @@ See [ADR 0001](../adr/0001-modular-monolith.md).
 
 | App           | Technology                                                      | Runs as                                                    |
 | ------------- | --------------------------------------------------------------- | ---------------------------------------------------------- |
-| `apps/web`    | React, TypeScript, Vite, Tailwind, TanStack Query, React Router | Static SPA                                                 |
+| `apps/web`    | React, TypeScript, Vite, Tailwind, TanStack Query, React Router | Static SPA, served by the API when hosted                  |
 | `apps/api`    | FastAPI on Python 3.14                                          | HTTP API process                                           |
 | `apps/worker` | Python (planned, P1)                                            | Background jobs for durable agent runs and Jira publishing |
 
 Apps contain no business logic; they configure and compose modules. The API mounts only the
 modules listed in `ENABLED_MODULES`.
+
+Hosted, both run in one container on Render, built from the root `Dockerfile` and declared in
+`render.yaml` ([ADR 0033](../adr/0033-hosting-on-render-in-one-container.md)): the API serves the
+built web app from its own origin and runs the migrations before it starts. Locally they run
+apart, and Vite proxies `/api` and `/health` to the API. The [deploy runbook](../runbooks/deploy-render.md)
+has the steps.
 
 ## Web app
 
@@ -174,7 +180,10 @@ from through a port the composition root binds.
 Mentions and replies become notifications in the comment's transaction, through
 `notifications.client`. `apps/api` runs a background job, one daemon thread per process, that
 sends batched emails and clears old notifications
-([ADR 0021](../adr/0021-mentions-followers-and-notifications.md)).
+([ADR 0021](../adr/0021-mentions-followers-and-notifications.md)). Email is off unless
+`EMAIL_ENABLED` is true: the composition root then binds a sender that sends nothing, the job
+settles waiting emails unsent instead of sending them, and the public `GET /api/v1/config` tells
+the web app to hide email choices.
 
 ## Model access and evaluation
 
@@ -305,12 +314,20 @@ UUIDs, typed per module with `NewType` so they cannot be mixed up. New IDs are U
 
 ## API contract
 
-- Every route is under `/api/v1` and requires an authenticated actor, except sign-in and
-  sign-out. `AUTH_MODE` picks where the actor comes from
+- Every route is under `/api/v1` and requires an authenticated actor, except sign-in, sign-out
+  and `GET /config`. `AUTH_MODE` picks where the actor comes from
   ([ADR 0007](../adr/0007-password-sign-in-and-server-side-sessions.md)):
   - `session` (the default): the user of the server-side session named by an HttpOnly cookie,
     started by `POST /api/v1/auth/sign-in` with an email and password. No session is a 401,
     which the web app answers by returning to its sign-in screen.
+  - `oidc`: the same session and cookie, started by Auth0 through OpenID Connect, with the API as
+    the backend-for-frontend ([ADR 0034](../adr/0034-sign-in-through-auth0-with-openid-connect.md)).
+    On a 401 the web app sends the browser to `GET /api/v1/auth/login?next=<page>`, which
+    redirects to Auth0; Auth0 returns to `GET /api/v1/auth/callback`, which checks the ID token,
+    finds the user by issuer and subject (invited people only), starts the session and redirects
+    to the page. The browser never holds Auth0's tokens. `POST /api/v1/auth/logout` ends the
+    session and returns Auth0's sign-out address, which returns to the web app's `/signed-out`.
+    `GET /api/v1/config` tells the web app which mode is in use.
   - `local` (opt-in, for tests and scripted local work): the seeded reviewer, accepted only from
     loopback clients and only when `APP_ENV` is local or test.
 - Requests that change data must carry a JSON body. A multipart upload or a request without a

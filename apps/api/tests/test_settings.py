@@ -244,3 +244,71 @@ def test_anthropic_key_is_never_rendered() -> None:
 
     for rendered in (repr(settings), settings.model_dump_json()):
         assert "sk-ant-secret-value" not in rendered
+
+
+OIDC = {
+    "auth_mode": "oidc",
+    "oidc_issuer": "https://sample-tenant.us.auth0.com/",
+    "oidc_client_id": "sample-client-id",
+    "oidc_client_secret": "synthetic-client-secret-value",
+    "oidc_redirect_url": "http://localhost:5173/api/v1/auth/callback",
+    "oidc_state_secret": "synthetic-state-secret-value-0123456789",
+}
+
+
+def test_oidc_mode_accepts_its_five_settings() -> None:
+    settings = Settings.model_validate(OIDC)
+
+    assert settings.auth_mode == "oidc"
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        (
+            {"oidc_issuer": None, "oidc_client_secret": None},
+            "requires OIDC_ISSUER, OIDC_CLIENT_SECRET",
+        ),
+        ({"oidc_state_secret": None}, "requires OIDC_STATE_SECRET"),
+        ({"oidc_issuer": "http://sample-tenant.us.auth0.com/"}, "OIDC_ISSUER must be an https://"),
+        ({"oidc_redirect_url": "/api/v1/auth/callback"}, "OIDC_REDIRECT_URL must be"),
+        ({"oidc_state_secret": "too-short-a-secret"}, "OIDC_STATE_SECRET must be at least 32"),
+    ],
+)
+def test_oidc_settings_are_checked_without_repeating_secrets(
+    changes: dict[str, object], message: str
+) -> None:
+    values = {key: value for key, value in {**OIDC, **changes}.items() if value is not None}
+
+    with pytest.raises(ValidationError, match=message) as raised:
+        Settings.model_validate(values)
+
+    rendered = str(raised.value)
+    for secret in ("synthetic-client-secret-value", "synthetic-state-secret", "too-short-a-secret"):
+        assert secret not in rendered
+
+
+def test_oidc_redirect_must_be_https_outside_local_environments() -> None:
+    hosted = {**OIDC, "app_env": "demo", "api_host": "0.0.0.0"}  # noqa: S104
+
+    with pytest.raises(ValidationError, match="OIDC_REDIRECT_URL must be an https://"):
+        Settings.model_validate(hosted)
+    settings = Settings.model_validate(
+        {**hosted, "oidc_redirect_url": "https://scopesteps.example/api/v1/auth/callback"}
+    )
+
+    assert settings.auth_mode == "oidc"
+
+
+def test_oidc_settings_are_ignored_in_the_other_modes() -> None:
+    settings = Settings.model_validate({"auth_mode": "session", "oidc_issuer": "not-a-url"})
+
+    assert settings.oidc_issuer == "not-a-url"
+
+
+def test_oidc_secrets_are_never_rendered() -> None:
+    settings = Settings.model_validate(OIDC)
+
+    for rendered in (repr(settings), settings.model_dump_json()):
+        assert "synthetic-client-secret-value" not in rendered
+        assert "synthetic-state-secret" not in rendered
