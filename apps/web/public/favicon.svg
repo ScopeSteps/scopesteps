@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>.ink{stroke:#0f172a}.steps{stroke:#4f46e5}@media (prefers-color-scheme:dark){.ink{stroke:#f1f5f9}.steps{stroke:#818cf8}}</style>
+  <circle class="ink" cx="14" cy="14" r="10.5" fill="none" stroke-width="3"/>
+  <path class="ink" d="M22 22l7 7" stroke-width="3.6" stroke-linecap="round"/>
+  <path class="steps" d="M8.5 18.5h3.5v-3.5h3.5v-3.5h3.5" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

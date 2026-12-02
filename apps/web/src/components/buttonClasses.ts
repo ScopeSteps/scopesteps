@@ -1,7 +1,9 @@
 import { cx } from '@/lib/cx';
 
-export type ButtonVariant = 'default' | 'primary' | 'soft' | 'ghost' | 'danger';
-export type ButtonSize = 'md' | 'sm';
+export type ButtonVariant =
+  'default' | 'primary' | 'soft' | 'ghost' | 'danger' | 'on-accent' | 'on-accent-outline';
+/** `lg` is for public pages, where a button is a main call to action and a 48px touch target. */
+export type ButtonSize = 'lg' | 'md' | 'sm';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   default: 'border-line bg-surface font-medium not-disabled:hover:bg-hover',
@@ -11,9 +13,15 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost:
     'border-transparent bg-transparent font-medium text-muted not-disabled:hover:bg-hover not-disabled:hover:text-fg',
   danger: 'border-bad-line bg-surface font-medium text-bad-ink not-disabled:hover:bg-hover',
+  // For a button on an accent-coloured band: the accent's colours swapped.
+  'on-accent':
+    'border-accent-fg bg-accent-fg font-semibold text-accent not-disabled:hover:bg-accent-soft',
+  'on-accent-outline':
+    'border-accent-fg bg-transparent font-semibold text-accent-fg not-disabled:hover:bg-accent-hover',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
+  lg: 'min-h-12 gap-2 rounded-xl px-5 text-base',
   md: 'min-h-9 rounded-lg px-3.5 text-sm',
   sm: 'min-h-[30px] rounded-md px-2.5 text-[13px]',
 };

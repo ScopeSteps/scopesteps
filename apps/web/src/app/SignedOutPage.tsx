@@ -1,27 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { useNavigate } from 'react-router';
 
-import { AuthLayout } from '@/app/AuthLayout';
-import { SIGN_IN_ROUTE } from '@/app/paths';
-import { ButtonLink } from '@/components/ButtonLink';
+import type { SignedOutState } from '@/app/signedOutState';
 import { clearSessionData } from '@/features/config';
 
 /**
  * Where the identity provider sends people once they have signed out there and here (ADR 0034).
- * Sign-in goes on to the provider by itself.
+ * It drops everything cached for them and goes on to the landing page, which says so.
  */
 export function SignedOutPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   useEffect(() => {
     clearSessionData(queryClient);
-  }, [queryClient]);
+    const state: SignedOutState = { signedOut: true };
+    void navigate('/', { replace: true, state });
+  }, [navigate, queryClient]);
 
-  return (
-    <AuthLayout title="You have signed out" intro="You are signed out of ScopeSteps.">
-      <ButtonLink variant="primary" to={SIGN_IN_ROUTE}>
-        Sign in again
-      </ButtonLink>
-    </AuthLayout>
-  );
+  return null;
 }

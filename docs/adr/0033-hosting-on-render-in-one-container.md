@@ -90,3 +90,10 @@ is off: when the peer is in `FORWARDED_ALLOW_IPS` (`127.0.0.1` on Render), the a
 nothing is believed. Without `CLIENT_IP_HEADER`, `X-Forwarded-For` is read from the right past the
 trusted proxies, as before. This rests on observed behaviour, not on a Render document, so the
 runbook's log check stays after every change to the hosting.
+
+## Note (2026-12-01): YouTube frames on the landing page
+
+The public landing page at `/` plays the demo videos in YouTube's privacy-enhanced player. The app
+policy now adds `frame-src https://www.youtube-nocookie.com` and nothing else: no script, style or
+image from YouTube. The page adds the frame only when a visitor clicks play, so until then nothing
+loads from YouTube and it sets no cookie.
