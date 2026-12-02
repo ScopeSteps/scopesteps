@@ -137,7 +137,7 @@ describe('The members panel for an approver', () => {
           invitation: { ...INVITATION, email: 'new@example.test', role: 'editor' },
           link: null,
           email_sent: true,
-        },
+        } satisfies Schemas['InvitationCreatedResponse'],
         { status: 201 },
       ),
     );
@@ -174,7 +174,14 @@ describe('The members panel for an approver', () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const sent = record(() =>
-      HttpResponse.json({ invitation: INVITATION, link: LINK, email_sent: false }, { status: 201 }),
+      HttpResponse.json(
+        {
+          invitation: INVITATION,
+          link: LINK,
+          email_sent: false,
+        } satisfies Schemas['InvitationCreatedResponse'],
+        { status: 201 },
+      ),
     );
     renderApp(`/projects/${PROJECT_ID}/chat`);
     const panel = await openMembers();
@@ -202,7 +209,14 @@ describe('The members panel for an approver', () => {
       }),
     );
     const sent = record(() =>
-      HttpResponse.json({ invitation: INVITATION, link: LINK, email_sent: false }, { status: 201 }),
+      HttpResponse.json(
+        {
+          invitation: INVITATION,
+          link: LINK,
+          email_sent: false,
+        } satisfies Schemas['InvitationCreatedResponse'],
+        { status: 201 },
+      ),
     );
     renderApp(`/projects/${PROJECT_ID}/chat`);
     const panel = await openMembers();
@@ -233,7 +247,10 @@ describe('The members panel for an approver', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const sent = record(({ path, method }) => {
       if (path.endsWith('/link')) {
-        return HttpResponse.json({ invitation: INVITATION, link: LINK });
+        return HttpResponse.json({
+          invitation: INVITATION,
+          link: LINK,
+        } satisfies Schemas['InvitationLinkResponse']);
       }
       if (path.endsWith('/email')) {
         return HttpResponse.json(INVITATION, { status: 202 });
