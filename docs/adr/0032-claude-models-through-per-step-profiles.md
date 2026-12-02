@@ -159,3 +159,10 @@ The decision is unchanged. People do not choose a model or effort: the chat has 
 the API takes no model or effort with a message. Every step, replies included, runs on the model
 its profile binds, which in `claude-mix-v1` is Sonnet 5.5 or Haiku 5.5. The planned per-message
 choice (SSPOC-178, SSPOC-179, SSPOC-180) is dropped.
+
+## Notes added 2026-12-01 (SDK 2.x)
+
+The decision is unchanged. The SDK moves to `anthropic==2.7.0`, which sends API version
+`2026-10-21` and the key as `Authorization: Bearer` instead of `x-api-key`. None of that
+version's breaking changes reach the adapter: it sends no sampling parameters, no documents in
+assistant messages and no citations in user messages, and it gives the client only an API key.

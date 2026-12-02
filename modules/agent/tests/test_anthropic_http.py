@@ -187,7 +187,8 @@ def test_request_shape_follows_the_binding_and_sends_no_thinking_or_sampling(
     assert sent["tools"][0]["strict"] is True
     assert sent["tools"][0]["input_schema"]["additionalProperties"] is False
     headers = fake.requests[0].headers
-    assert headers["x-api-key"] == API_KEY
+    assert headers["authorization"] == f"Bearer {API_KEY}"
+    assert "x-api-key" not in headers
     assert API_KEY not in fake.requests[0].content.decode()
     assert fake.requests[0].extensions["timeout"]["read"] == 42.0
 
