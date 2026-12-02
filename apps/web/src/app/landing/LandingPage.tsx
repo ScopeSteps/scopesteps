@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import {
   AUDIENCES,
@@ -59,9 +59,10 @@ export function LandingPage() {
               </li>
             ))}
           </ul>
-          <ButtonLink to={SIGN_IN_ROUTE} variant="primary" size="lg">
+          {/* The standard size beside the links; 44px on phones, where it is a touch target. */}
+          <Link to={SIGN_IN_ROUTE} className={buttonClasses('primary', 'md', 'max-sm:min-h-11')}>
             Sign in
-          </ButtonLink>
+          </Link>
         </nav>
       </header>
 

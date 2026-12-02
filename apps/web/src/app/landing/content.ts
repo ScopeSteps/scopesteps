@@ -3,7 +3,6 @@
  * captured from a recorded run of a synthetic demo project, and served from `public/landing/`.
  */
 
-// TODO(landing): a YouTube playlist id has 34 characters; confirm this one before release.
 export const PLAYLIST_ID = 'PLD9D5nZ7WCxs';
 export const PLAYLIST_URL = `https://www.youtube.com/playlist?list=${PLAYLIST_ID}`;
 export const GITHUB_URL = 'https://github.com/ScopeSteps/scopesteps';
