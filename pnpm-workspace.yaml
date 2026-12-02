@@ -5,6 +5,15 @@ packages:
 
 # Only install releases at least a week old (Technical Proposal, section 1). Minutes.
 minimumReleaseAge: 10080
+# Exceptions to the week, for a security fix only. Remove each once its release is a week old.
+minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m: 7.1.0 (2026-11-28) is the first fixed release. Remove after 2026-12-06.
+  - cross-spawn
+
+# Force a fixed release where a dependency's own range would allow a vulnerable one.
+overrides:
+  # Only ESLint uses it. The oldest fixed release, not the newest (GHSA-ghv9-86vm-4v8m).
+  cross-spawn: 7.1.0
 
 # Dependency install scripts are denied unless listed here.
 allowBuilds:
