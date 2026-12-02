@@ -85,12 +85,16 @@ describe('Signing in through the identity provider', () => {
 });
 
 describe('The signed-out page', () => {
-  it('goes on to the landing page, which says the person has signed out', async () => {
+  it('goes on to the landing page and confirms the sign-out with a toast, once', async () => {
     mockProviderSession();
     const router = renderApp('/signed-out');
 
     expect(await screen.findByText('You have signed out of ScopeSteps.')).toBeVisible();
     expect(router.state.location.pathname).toBe('/');
+    // Cleared, so a reload does not say it again.
+    await waitFor(() => {
+      expect(router.state.location.state).toBeNull();
+    });
     expect(screen.getByRole('heading', { level: 1, name: /asks before it guesses/ })).toBeVisible();
     await expectNoAccessibilityViolations();
     expect(assign).not.toHaveBeenCalled();
