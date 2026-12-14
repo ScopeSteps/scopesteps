@@ -8,8 +8,8 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^24.19.2",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^24.19.4",
     "typescript": "~6.0.3"
   }
 }
